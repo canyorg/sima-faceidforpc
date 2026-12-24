@@ -1,0 +1,14 @@
+# /etc/sima/config.toml - run "sudo systemctl restart sima" after a change.
+# Everything is optional; these are the defaults.
+
+# camera = "auto"               # or a path such as /dev/v4l/by-id/usb-...-video-index0
+# language = "auto"             # en, tr, de
+# recognizer = "arcface"        # "sface" is permissively licensed but less robust
+
+# challenge_steps = 1           # random head turns per unlock; 2 is safer, 0 is off
+# liveness_threshold = 0.70
+# max_failures = 3              # then the password is needed once
+# password_after_boot = true
+# password_max_age_hours = 72
+# learn = true                  # remember a new look after face + password
+# max_learned = 8

@@ -1,0 +1,341 @@
+"""simad: owns the camera, the models and the templates.
+
+Protocol (one request per connection, UTF-8 lines, root peers only):
+
+    AUTH <user>            -> MSG <text>* then OK | NO <token>
+    CONFIRM <user> <token> -> OK | NO       password was correct, sent by pam_sima
+    ENROLL <user> <label> <force 0|1>, TEST <user>, LIST <user>,
+    REMOVE <user> <label>, FORGET <user>, WIPE <user>, STATUS <user>
+"""
+from __future__ import annotations
+
+import logging
+import os
+import re
+import secrets
+import select
+import signal
+import socket
+import struct
+import sys
+import threading
+import time
+from pathlib import Path
+
+import numpy as np
+
+from . import config, engine
+from .camera import Camera, CameraError
+from .messages import Messages
+from .store import USER_RE, Lockout, Store, StoreError, Template, load_key
+
+log = logging.getLogger("simad")
+TOKEN_LIFETIME = 180.0
+LABEL_RE = re.compile(r"[\w.-]{1,32}")
+
+
+def notify(state: str) -> None:
+    address = os.environ.get("NOTIFY_SOCKET")
+    if address:
+        with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
+            s.connect("\0" + address[1:] if address[0] == "@" else address)
+            s.send(state.encode())
+
+
+def is_remote(pid: int) -> bool:
+    """Whether the process belongs to a remote (SSH, RDP) login session.
+
+    Asks the kernel and logind instead of trusting SSH_* environment variables,
+    which the caller controls.
+    """
+    try:
+        session = Path(f"/proc/{pid}/sessionid").read_text().strip()
+        return "REMOTE=1" in Path(f"/run/systemd/sessions/{session}").read_text().split()
+    except OSError:
+        return False
+
+
+class Client:
+    def __init__(self, conn: socket.socket):
+        self.conn = conn
+        self.pid, self.uid, _ = struct.unpack(
+            "3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+
+    def send(self, line: str) -> None:
+        self.conn.sendall(line.replace("\n", " ").encode() + b"\n")
+
+    def say(self, text: str) -> None:
+        self.send("MSG " + text)
+
+    def gone(self) -> bool:
+        # poll() rather than MSG_DONTWAIT: Python waits out the socket timeout first.
+        p = select.poll()
+        p.register(self.conn, select.POLLIN | select.POLLHUP)
+        return bool(p.poll(0))  # clients send nothing after the request
+
+
+class Daemon:
+    def __init__(self, cfg: config.Config, vision, key: bytes, camera=None):
+        self.cfg, self.vision = cfg, vision
+        self.store = Store(cfg.state_dir, key, cfg.recognizer)
+        self.lockout = Lockout(cfg.run_dir, cfg.max_failures, cfg.password_after_boot,
+                               cfg.password_max_age_hours)
+        self.text = Messages(cfg.language)
+        self.camera = camera or (lambda: Camera(cfg.camera, cfg.width, cfg.height))
+        self._camera_lock = threading.Lock()
+        self._lock = threading.RLock()  # guards store, lockout and tokens
+        self._tokens: dict[str, tuple[str, float, np.ndarray | None]] = {}
+
+    # -- requests ---------------------------------------------------------
+
+    def handle(self, client: Client) -> None:
+        if client.uid != 0:
+            return client.send("NO")
+        client.conn.settimeout(5)
+        parts = client.conn.makefile("r", encoding="utf-8").readline(512).split()
+        if len(parts) < 2 or not USER_RE.fullmatch(parts[1]):
+            return client.send("NO")
+        handler = getattr(self, "do_" + parts[0].lower(), None)
+        if handler is None:
+            return client.send("NO")
+        try:
+            handler(client, *parts[1:])
+        except TypeError:
+            log.exception("bad request")
+            client.send("NO")
+        except StoreError as e:
+            log.error("%s", e)
+            client.say(str(e))
+            client.send("NO")
+
+    def _frames(self, client: Client):
+        """Camera frames that stop as soon as the client hangs up."""
+        if not self._camera_lock.acquire(timeout=2):
+            raise CameraError("camera is busy")
+        try:
+            with self.camera() as cam:
+                for item in cam.frames():
+                    if client.gone():
+                        raise engine.Cancelled
+                    yield item
+        finally:
+            self._camera_lock.release()
+
+    def do_auth(self, client: Client, user: str) -> None:
+        with self._lock:
+            profile = self.store.load(user)
+            blocked = self.lockout.reason(user)
+        if not profile.enrolled or is_remote(client.pid):
+            return client.send("NO")
+        if blocked:
+            client.say(self.text(blocked))
+            return client.send("NO " + self._issue(user, None))
+        client.say(self.text("look"))
+        frames = self._frames(client)
+        try:
+            r = engine.authenticate(frames, self.vision, profile, self.cfg,
+                                    lambda key: client.say(self.text(key)))
+        except CameraError as e:
+            log.warning("%s", e)
+            r = engine.Result(False, "camera")
+        except engine.Cancelled:
+            return None
+        finally:
+            frames.close()
+        log.info("auth user=%s result=%s score=%.3f liveness=%.3f",
+                 user, r.reason, r.score, r.liveness)
+        with self._lock:
+            # Another request may have locked the account while this one ran.
+            if r.ok and not self.lockout.reason(user):
+                self.lockout.succeeded(user)
+                if r.template is not None and r.template.label == "learned":
+                    self._touch(user, r.template)
+                return client.send("OK")
+            if r.counts:
+                self.lockout.failed(user, r.lock)
+        client.say(self.text("locked" if r.ok else r.reason))
+        client.send("NO " + self._issue(user, r.candidate if self.cfg.learn else None))
+
+    def _touch(self, user: str, used: Template) -> None:
+        profile = self.store.load(user)
+        for t in profile.learned:
+            if np.array_equal(t.vector, used.vector):
+                t.used = time.time()
+                self.store.save(profile)
+
+    def _issue(self, user: str, candidate: np.ndarray | None) -> str:
+        now = time.monotonic()
+        with self._lock:
+            self._tokens = {k: v for k, v in self._tokens.items() if v[1] > now}
+            while len(self._tokens) >= 32:
+                del self._tokens[next(iter(self._tokens))]
+            token = secrets.token_hex(16)
+            self._tokens[token] = user, now + TOKEN_LIFETIME, candidate
+        return token
+
+    def do_confirm(self, client: Client, user: str, token: str) -> None:
+        with self._lock:
+            owner, expires, candidate = self._tokens.pop(token, ("", 0.0, None))
+            if owner != user or expires < time.monotonic():
+                return client.send("NO")
+            self.lockout.password_ok(user)
+            if candidate is not None:
+                profile = self.store.load(user)
+                if profile.learn(candidate, self.cfg.learn_floor, self.cfg.max_learned):
+                    self.store.save(profile)
+                    log.info("learned a new look for user=%s", user)
+        client.send("OK")
+
+    def do_enroll(self, client: Client, user: str, label: str, force: str) -> None:
+        if not LABEL_RE.fullmatch(label) or label == "learned":
+            client.say("Labels use letters, digits, '.', '_' or '-'; 'learned' is reserved")
+            return client.send("NO")
+        frames = self._frames(client)
+        try:
+            e = engine.enroll(frames, self.vision, lambda key: client.say(self.text(key)))
+        except CameraError as err:
+            client.say(str(err))
+            return client.send("NO")
+        except engine.Cancelled:
+            return None
+        finally:
+            frames.close()
+        if isinstance(e, str):
+            client.say({"noface": "Could not get enough clear frames",
+                        "lost": "The face changed during enrollment"}[e])
+            return client.send("NO")
+        with self._lock:
+            p = self.store.load(user)
+            score = p.anchor_score(e.vectors[0])
+            if p.enrolled and score < self.cfg.learn_floor and force != "1":
+                client.say(f"This does not look like the enrolled person ({score:.2f}). "
+                           "Repeat with --force if it is you")
+                return client.send("NO")
+            p.enrolled = [t for t in p.enrolled if t.label != label]
+            now = time.time()
+            p.enrolled += [Template(v, label, now, now) for v in e.vectors]
+            self.store.save(p)
+        client.say(f"Saved '{label}'. liveness {e.liveness:.2f}, light {e.light:.0f}/255")
+        if e.liveness < self.cfg.liveness_threshold:
+            client.say("Warning: liveness is below the threshold with this camera and light, "
+                       "so face unlock will probably be refused. Add light in front of you")
+        client.send("OK")
+
+    def do_test(self, client: Client, user: str) -> None:
+        """Stream measurements for 15 seconds. Never grants anything."""
+        with self._lock:
+            profile = self.store.load(user)
+        frames = self._frames(client)
+        start = time.monotonic()
+        try:
+            for now, image in frames:
+                if now - start > 15:
+                    break
+                faces = self.vision.detect(image)
+                if not faces:
+                    client.say("no face")
+                    continue
+                f = faces[0]
+                crop = engine.align(image, f.landmarks)
+                score, t = profile.match(self.vision.embed(crop))
+                light, sharp = engine.quality(crop)
+                client.say(f"match {score:5.2f} (needs {self.cfg.match_threshold:.2f}, "
+                           f"{t.label if t else '-'})  "
+                           f"live {self.vision.liveness(image, f):4.2f}  turn {f.yaw:+5.2f}  "
+                           f"light {light:3.0f}  sharp {sharp:4.0f}  "
+                           f"{engine.usable(f, crop) or 'good'}")
+        except CameraError as e:
+            client.say(str(e))
+            return client.send("NO")
+        except engine.Cancelled:
+            return None
+        finally:
+            frames.close()
+        client.send("OK")
+
+    def do_list(self, client: Client, user: str) -> None:
+        with self._lock:
+            p = self.store.load(user)
+        for label in dict.fromkeys(t.label for t in p.enrolled):
+            ts = [t for t in p.enrolled if t.label == label]
+            day = time.strftime("%Y-%m-%d", time.localtime(ts[0].added))
+            client.say(f"{label:<20} enrolled {day}, {len(ts)} poses")
+        for t in p.learned:
+            client.say(f"{'(learned)':<20} added    "
+                       f"{time.strftime('%Y-%m-%d', time.localtime(t.added))}")
+        client.send("OK")
+
+    def do_remove(self, client: Client, user: str, label: str) -> None:
+        with self._lock:
+            p = self.store.load(user)
+            keep = [t for t in p.enrolled if t.label != label]
+            if len(keep) == len(p.enrolled):
+                client.say(f"No enrollment called '{label}'")
+                return client.send("NO")
+            # Looks learned from a removed enrollment must not outlive it.
+            p.enrolled = keep
+            p.learned = [t for t in p.learned
+                         if p.anchor_score(t.vector) >= self.cfg.learn_floor]
+            self.store.save(p) if keep else self.store.delete(user)
+        client.send("OK")
+
+    def do_forget(self, client: Client, user: str) -> None:
+        with self._lock:
+            p = self.store.load(user)
+            p.learned = []
+            if p.enrolled:
+                self.store.save(p)
+        client.send("OK")
+
+    def do_wipe(self, client: Client, user: str) -> None:
+        with self._lock:
+            self.store.delete(user)
+        client.send("OK")
+
+    def do_status(self, client: Client, user: str) -> None:
+        with self._lock:
+            p, reason = self.store.load(user), self.lockout.reason(user)
+        client.say(f"recognizer {self.cfg.recognizer}, {len(p.enrolled)} enrolled and "
+                   f"{len(p.learned)} learned templates")
+        client.say("face unlock " + ("ready" if not reason else self.text(reason)))
+        client.send("OK")
+
+    # -- server -----------------------------------------------------------
+
+    def _serve(self, conn: socket.socket, slots: threading.Semaphore) -> None:
+        try:
+            with conn:
+                self.handle(Client(conn))
+        except (OSError, UnicodeDecodeError):
+            pass
+        except Exception:
+            log.exception("request failed")  # the client sees EOF, which means no
+        finally:
+            slots.release()
+
+    def run(self) -> None:
+        path = self.cfg.socket_path
+        path.unlink(missing_ok=True)
+        slots = threading.Semaphore(8)
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as server:
+            old = os.umask(0o177)
+            server.bind(str(path))
+            os.umask(old)
+            server.listen(8)
+            notify("READY=1")
+            while True:
+                conn, _ = server.accept()
+                slots.acquire()
+                threading.Thread(target=self._serve, args=(conn, slots), daemon=True).start()
+
+
+def main() -> None:
+    logging.basicConfig(level=logging.INFO, format="%(message)s")
+    signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+    from .vision import Vision
+    cfg = config.load()
+    Daemon(cfg, Vision(cfg.model_dir, cfg.recognizer, cfg.threads), load_key()).run()
+
+
+if __name__ == "__main__":
+    main()

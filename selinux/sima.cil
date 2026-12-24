@@ -1,0 +1,7 @@
+; Lets the GDM login and lock screen (xdm_t) talk to the sima daemon.
+; GDM needs no access to the camera or to any face data.
+(typeattributeset cil_gen_require xdm_t)
+(typeattributeset cil_gen_require unconfined_service_t)
+(typeattributeset cil_gen_require var_run_t)
+(allow xdm_t unconfined_service_t (unix_stream_socket (connectto)))
+(allow xdm_t var_run_t (sock_file (getattr write)))

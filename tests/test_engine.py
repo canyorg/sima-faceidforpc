@@ -1,0 +1,146 @@
+"""Decision logic, driven by a scripted stand-in for the camera and models."""
+import numpy as np
+import pytest
+
+from sima import engine
+from sima.config import Config
+from sima.store import Profile, Template
+from sima.vision import Face, _TEMPLATE
+
+RNG = np.random.default_rng(1)
+
+
+def unit(v):
+    return (v / np.linalg.norm(v)).astype(np.float32)
+
+
+ME, OTHER = (unit(RNG.normal(size=512)) for _ in range(2))
+
+
+def similar(v, cos):
+    r = RNG.normal(size=v.size)
+    r = unit(r - (r @ v) * v)
+    return unit(cos * v + np.sqrt(1 - cos ** 2) * r)
+
+
+class Shot(dict):
+    """One scripted frame."""
+
+
+class FakeVision:
+    current = None
+
+    def detect(self, image):
+        self.current = image.shot
+        if image.shot.get("empty"):
+            return []
+        x, yaw = image.shot.get("x", 200), image.shot.get("yaw", 0.0)
+        lm = _TEMPLATE + [x, 100]
+        lm[2, 0] = lm[:2, 0].mean() + yaw * (lm[1, 0] - lm[0, 0])
+        return [Face((x, 100, 120, 150), lm, 0.95)]
+
+    def embed(self, crop):
+        return self.current.get("who", ME)
+
+    def liveness(self, image, face):
+        return self.current.get("live", 0.95)
+
+
+class Image(np.ndarray):
+    pass
+
+
+def film(shots, dt=0.05):
+    for i, s in enumerate(shots):
+        noise = np.random.default_rng(0).integers(60, 200, (480, 640, 3), np.uint8)
+        im = noise.view(Image)
+        im.shot = s
+        yield 100 + i * dt, im
+
+
+def run(shots, side="left", profile=None, **cfg):
+    profile = profile or Profile("u", "arcface", [Template(ME, "default", 0)])
+    said = []
+    r = engine.authenticate(film(shots), FakeVision(), profile, Config(**cfg), said.append,
+                            choose=lambda _: side)
+    return r, said
+
+
+STILL = [Shot()] * 4
+LONG = [Shot()] * 200
+
+
+def test_right_turn_accepted():
+    r, said = run(STILL + [Shot(yaw=0.35)] * 3)
+    assert r.ok and said == ["left"]
+
+
+def test_motionless_photo_times_out():
+    r, _ = run(LONG)
+    assert not r.ok and r.reason == "timeout" and r.counts
+
+
+def test_wrong_direction_locks():
+    r, _ = run(STILL + [Shot(yaw=-0.35)] * 3)
+    assert not r.ok and r.reason == "wrongway" and r.lock
+
+
+def test_stranger_never_gets_a_challenge():
+    r, said = run([Shot(who=OTHER)] * 200)
+    assert r.reason == "mismatch" and r.candidate is None and said == []
+
+
+def test_swap_to_other_face_during_turn():
+    r, _ = run(STILL + [Shot(yaw=0.35, who=OTHER)] * 200)
+    assert not r.ok
+
+
+def test_swap_to_other_place_during_turn():
+    r, _ = run(STILL + [Shot(yaw=0.35, x=450)] * 40)
+    assert r.reason == "lost"
+
+
+def test_screen_texture_rejected():
+    r, _ = run([Shot(live=0.1)] * 200)
+    assert r.reason == "spoof" and r.candidate is None
+
+
+def test_changed_look_offers_candidate():
+    r, _ = run([Shot(who=similar(ME, 0.36))] * 200)
+    assert not r.ok and r.reason == "learnable" and r.candidate is not None
+
+
+def test_nobody_there_does_not_count():
+    r, _ = run([Shot(empty=True)] * 200)
+    assert r.reason == "noface" and not r.counts
+
+
+def test_two_step_challenge():
+    shots = STILL + [Shot(yaw=0.35)] * 3 + [Shot()] * 3 + [Shot(yaw=0.35)] * 3
+    r, said = run(shots, challenge_steps=2)
+    assert r.ok and said == ["left", "center", "left"]
+    assert not run(shots[:-3], challenge_steps=2)[0].ok
+
+
+def test_moving_head_is_not_used_as_neutral():
+    shots = [Shot(yaw=0.2), Shot(yaw=0.1), Shot(yaw=0.0)] + STILL + [Shot(yaw=0.35)] * 3
+    assert run(shots)[0].ok
+
+
+@pytest.mark.parametrize("bad", [{"turn_threshold": 0.05}, {"match_threshold": 0.2},
+                                 {"learn_floor": 0.1}, {"max_failures": 0},
+                                 {"learn": "yes"}, {"recognizer": "x"}])
+def test_unsafe_config_refused(bad):
+    with pytest.raises(ValueError):
+        Config(**bad)
+
+
+def test_learning_cannot_drift():
+    p = Profile("u", "arcface", [Template(ME, "default", 0)])
+    v = ME
+    for _ in range(30):  # each step is close to the last one learned
+        v = similar(v, 0.85)
+        p.learn(v, 0.30, 8)
+    assert len(p.learned) <= 8
+    assert all(p.anchor_score(t.vector) >= 0.30 for t in p.learned)
+    assert not p.learn(OTHER, 0.30, 8)

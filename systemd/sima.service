@@ -1,0 +1,43 @@
+[Unit]
+Description=Sima face unlock
+Documentation=https://github.com/canyorg/sima
+Before=display-manager.service
+
+[Service]
+Type=notify
+ExecStart=/opt/sima/venv/bin/python -I -m sima.daemon
+Restart=on-failure
+RestartSec=5
+# Unsealed by the TPM (when there is one) and readable by this service only.
+LoadCredentialEncrypted=sima.key:/etc/credstore.encrypted/sima.key
+StateDirectory=sima
+StateDirectoryMode=0700
+RuntimeDirectory=sima
+RuntimeDirectoryMode=0700
+# Keeps the lockout counters across daemon restarts. A reboot clears them.
+RuntimeDirectoryPreserve=yes
+
+DevicePolicy=closed
+DeviceAllow=char-video4linux rw
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+PrivateNetwork=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectClock=yes
+ProtectControlGroups=yes
+ProtectHostname=yes
+ProtectKernelLogs=yes
+ProtectKernelModules=yes
+ProtectKernelTunables=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+UMask=0077
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

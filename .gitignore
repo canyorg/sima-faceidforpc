@@ -1,0 +1,9 @@
+pam_sima.so
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.onnx
+*.face
+*.mp4

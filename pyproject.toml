@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sima"
+description = "Face unlock for Linux that learns your changing looks and asks for a random head turn"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12"
+dynamic = ["version"]
+dependencies = ["cryptography", "numpy", "onnxruntime", "opencv-python-headless>=4.10"]
+
+[project.scripts]
+sima = "sima.cli:main"
+
+[tool.setuptools]
+packages = ["sima"]
+
+[tool.setuptools.dynamic]
+version = { attr = "sima.__version__" }
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "S"]
+ignore = ["S101", "S603", "S607"]
+per-file-ignores = { "tests/*" = ["S", "E402", "I001"] }
