@@ -27,7 +27,8 @@ from sima.vision import Vision  # noqa: E402
 
 USER, PASSWORD = "simae2e", "correct-horse"
 FRONT, LEFT, RIGHT = (300, 340), (1470, 1530), (1340, 1378)
-MILD_LEFT, MILD_RIGHT = (1478, 1494), (1352, 1360)
+MILD_LEFT, MILD_RIGHT = (1482, 1493), (1346, 1360)
+BOTH_SIDES = "both"
 
 
 class Actor:
@@ -42,11 +43,15 @@ class Actor:
 
     def hear(self, key):
         if key.startswith("enroll_"):
-            self.pose = {"enroll_left": MILD_LEFT, "enroll_right": MILD_RIGHT}.get(key, FRONT)
+            self.pose = {"enroll_left": MILD_LEFT, "enroll_right": MILD_RIGHT,
+                         "enroll_again": BOTH_SIDES}.get(key, self.pose)
         elif self.obeys and key in ("left", "right"):
             self.pose = LEFT if key == "left" else RIGHT
 
     def clip(self, span):
+        if span == BOTH_SIDES:
+            right, left = self.clip(MILD_RIGHT), self.clip(MILD_LEFT)
+            return right + right[::-1] + left + left[::-1]
         key = self.person, span
         if key not in self.cache:
             cap = cv2.VideoCapture(str(self.videos / f"head-pose-face-detection-{self.person}.mp4"))
@@ -121,6 +126,9 @@ def main():
 
         def say(self, line):
             print("      " + line)
+
+        def event(self, **_):
+            pass
 
         def gone(self):
             return False

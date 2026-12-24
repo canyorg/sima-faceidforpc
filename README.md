@@ -5,6 +5,8 @@ Face unlock for Linux (`sudo`, GDM login and lock screen) for ordinary webcams.
 [Türkçe](README.tr.md)
 
 - **Learns your changing looks.** New glasses, a beard or a haircut may cost you one password. If the camera saw a live face that was probably you and the password was right, Sima remembers that look.
+- **Guided setup.** Hold still, then turn your head from right to left while a ring fills up. A second scan covers glasses.
+- **On-screen indicator.** A small pill at the top of the GNOME desktop and lock screen says what to do: hold still, turn left, take off your glasses.
 - **Asks for a random head turn.** A photo, printed or on a phone, cannot turn its nose relative to its eyes. Turning the wrong way pauses face unlock until the next password.
 - **Password first after a reboot**, after 72 hours and after three failures.
 - **Separate daemon.** The camera, models and face data stay in one sandboxed service. The PAM module is a small C client, and only root can talk to the service.
@@ -15,6 +17,8 @@ Face unlock for Linux (`sudo`, GDM login and lock screen) for ordinary webcams.
 > An ordinary camera cannot match infrared systems such as Face ID or Windows Hello. Sima is meant to be
 > convenient, not stronger than your password. Read [docs/SECURITY.md](docs/SECURITY.md) first.
 
+![Indicator states: looking, turn left, turn right, recognized, not recognized](docs/indicator.png)
+
 ## Install
 
 Fedora is the main target. Debian and Ubuntu should work too. You need Python 3.12 or newer.
@@ -22,9 +26,11 @@ Fedora is the main target. Debian and Ubuntu should work too. You need Python 3.
 ```bash
 git clone https://github.com/canyorg/sima && cd sima
 sudo ./install.sh
-sudo sima enroll
+sima-setup          # without a desktop: sudo sima enroll
 sudo sima test
 ```
+
+For the indicator, log out and in once, then run `gnome-extensions enable sima@canyorg.github.io` (GNOME 46 to 50).
 
 The installer never changes your login. Turn it on yourself, `sudo` first, with a root shell open in a second terminal:
 
@@ -39,7 +45,8 @@ Any active Howdy lines in those files are switched off, because Howdy would let 
 
 | Command | What it does |
 |---|---|
-| `sima enroll [label]` | Record your face, for example `sima enroll glasses` |
+| `sima-setup` | Guided setup window (run without `sudo`) |
+| `sima enroll [label]` | The same in the terminal, for example `sima enroll glasses` |
 | `sima test` | Live match, liveness and light values for 15 seconds |
 | `sima list` / `remove LABEL` | Show or delete recorded looks |
 | `sima forget` | Delete everything learned automatically |
@@ -51,6 +58,7 @@ Settings are in `/etc/sima/config.toml`. Logs: `journalctl -u sima`.
 
 ## Good to know
 
+- The indicator is not shown on the login screen after a boot. The password is needed there anyway.
 - Face login does not unlock the GNOME keyring, because there is no password to unlock it with. The password after each boot takes care of that.
 - KDE's lock screen does not run as root and is not supported.
 - Face unlock is refused in SSH and other remote sessions.

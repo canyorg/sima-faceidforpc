@@ -4,11 +4,14 @@ Protocol (one request per connection, UTF-8 lines, root peers only):
 
     AUTH <user>            -> MSG <text>* then OK | NO <token>
     CONFIRM <user> <token> -> OK | NO       password was correct, sent by pam_sima
-    ENROLL <user> <label> <force 0|1>, TEST <user>, LIST <user>,
+    ENROLL <user> <label> <force 0|1> [ui]  also sends EVT <json> when ui is given
+    TEST <user>, LIST <user>,
     REMOVE <user> <label>, FORGET <user>, WIPE <user>, STATUS <user>
 """
 from __future__ import annotations
 
+import base64
+import json
 import logging
 import os
 import re
@@ -22,11 +25,13 @@ import threading
 import time
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 from . import config, engine
 from .camera import Camera, CameraError
 from .messages import Messages
+from .status import Status
 from .store import USER_RE, Lockout, Store, StoreError, Template, load_key
 
 log = logging.getLogger("simad")
@@ -67,6 +72,9 @@ class Client:
     def say(self, text: str) -> None:
         self.send("MSG " + text)
 
+    def event(self, **data: object) -> None:
+        self.send("EVT " + json.dumps(data))
+
     def gone(self) -> bool:
         # poll() rather than MSG_DONTWAIT: Python waits out the socket timeout first.
         p = select.poll()
@@ -81,6 +89,7 @@ class Daemon:
         self.lockout = Lockout(cfg.run_dir, cfg.max_failures, cfg.password_after_boot,
                                cfg.password_max_age_hours)
         self.text = Messages(cfg.language)
+        self.status = Status(cfg.run_dir)
         self.camera = camera or (lambda: Camera(cfg.camera, cfg.width, cfg.height))
         self._camera_lock = threading.Lock()
         self._lock = threading.RLock()  # guards store, lockout and tokens
@@ -130,15 +139,20 @@ class Daemon:
         if blocked:
             client.say(self.text(blocked))
             return client.send("NO " + self._issue(user, None))
-        client.say(self.text("look"))
+
+        def tell(key: str) -> None:
+            self.status.show(user, key, self.text(key))
+            client.say(self.text(key))
+
+        tell("look")
         frames = self._frames(client)
         try:
-            r = engine.authenticate(frames, self.vision, profile, self.cfg,
-                                    lambda key: client.say(self.text(key)))
+            r = engine.authenticate(frames, self.vision, profile, self.cfg, tell)
         except CameraError as e:
             log.warning("%s", e)
             r = engine.Result(False, "camera")
-        except engine.Cancelled:
+        except (engine.Cancelled, OSError):
+            self.status.show(user, "cancelled", "")
             return None
         finally:
             frames.close()
@@ -150,10 +164,11 @@ class Daemon:
                 self.lockout.succeeded(user)
                 if r.template is not None and r.template.label == "learned":
                     self._touch(user, r.template)
+                self.status.show(user, "ok", self.text("ok"))
                 return client.send("OK")
             if r.counts:
                 self.lockout.failed(user, r.lock)
-        client.say(self.text("locked" if r.ok else r.reason))
+        tell("locked" if r.ok else r.reason)
         client.send("NO " + self._issue(user, r.candidate if self.cfg.learn else None))
 
     def _touch(self, user: str, used: Template) -> None:
@@ -186,39 +201,59 @@ class Daemon:
                     log.info("learned a new look for user=%s", user)
         client.send("OK")
 
-    def do_enroll(self, client: Client, user: str, label: str, force: str) -> None:
+    @staticmethod
+    def _preview(frames, client: Client):
+        """Pass frames through and send a small mirrored copy of each."""
+        sent = 0.0
+        for now, image in frames:
+            if now - sent >= 0.07:
+                sent = now
+                h, w = image.shape[:2]
+                side = min(h, w)
+                square = image[(h - side) // 2:, (w - side) // 2:][:side, :side]
+                small = cv2.flip(cv2.resize(square, (320, 320), interpolation=cv2.INTER_AREA), 1)
+                _, jpeg = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 80])
+                client.event(frame=base64.b64encode(jpeg).decode())
+            yield now, image
+
+    def do_enroll(self, client: Client, user: str, label: str, force: str, ui: str = "") -> None:
         if not LABEL_RE.fullmatch(label) or label == "learned":
             client.say("Labels use letters, digits, '.', '_' or '-'; 'learned' is reserved")
             return client.send("NO")
         frames = self._frames(client)
+        source = self._preview(frames, client) if ui else frames
+
+        def progress(done: list[float]) -> None:
+            if ui:
+                client.event(progress=done)
+
         try:
-            e = engine.enroll(frames, self.vision, lambda key: client.say(self.text(key)))
+            e = engine.enroll(source, self.vision, lambda key: client.say(self.text(key)), progress)
         except CameraError as err:
             client.say(str(err))
             return client.send("NO")
-        except engine.Cancelled:
+        except (engine.Cancelled, OSError):
             return None
         finally:
+            source.close()
             frames.close()
         if isinstance(e, str):
-            client.say({"noface": "Could not get enough clear frames",
-                        "lost": "The face changed during enrollment"}[e])
+            client.say(self.text("enroll_lost" if e == "lost" else "enroll_failed"))
             return client.send("NO")
         with self._lock:
             p = self.store.load(user)
             score = p.anchor_score(e.vectors[0])
             if p.enrolled and score < self.cfg.learn_floor and force != "1":
-                client.say(f"This does not look like the enrolled person ({score:.2f}). "
-                           "Repeat with --force if it is you")
+                client.say(self.text("enroll_other"))
                 return client.send("NO")
             p.enrolled = [t for t in p.enrolled if t.label != label]
             now = time.time()
             p.enrolled += [Template(v, label, now, now) for v in e.vectors]
             self.store.save(p)
-        client.say(f"Saved '{label}'. liveness {e.liveness:.2f}, light {e.light:.0f}/255")
+        if not ui:
+            client.say(f"{label}: liveness {e.liveness:.2f}, light {e.light:.0f}/255")
         if e.liveness < self.cfg.liveness_threshold:
-            client.say("Warning: liveness is below the threshold with this camera and light, "
-                       "so face unlock will probably be refused. Add light in front of you")
+            client.say(self.text("enroll_weak"))
         client.send("OK")
 
     def do_test(self, client: Client, user: str) -> None:

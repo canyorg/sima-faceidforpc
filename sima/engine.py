@@ -64,7 +64,7 @@ def usable(face: Face, crop: np.ndarray) -> str | None:
 def authenticate(frames: Iterable, vision, profile: Profile, cfg: Config, tell: Tell,
                  choose: Callable = secrets.choice) -> Result:
     it = iter(frames)
-    seen, result = _identify(it, vision, profile, cfg)
+    seen, result = _identify(it, vision, profile, cfg, tell)
     if not result.ok or cfg.challenge_steps == 0:
         return result
     baseline = float(np.median([s[3] for s in seen]))
@@ -84,16 +84,17 @@ def authenticate(frames: Iterable, vision, profile: Profile, cfg: Config, tell: 
     return result
 
 
-def _identify(it, vision, profile: Profile, cfg: Config) -> tuple[list, Result]:
+def _identify(it, vision, profile: Profile, cfg: Config, tell: Tell) -> tuple[list, Result]:
     start = first_face = previous = None
     seen: list[tuple[float, float, np.ndarray, float, Face]] = []
     best: list = []
     dark = 0
+    limit, hinted = cfg.scan_timeout, False
     for now, image in it:
         start = start or now
         if first_face is None and now - start > cfg.no_face_timeout:
             break
-        if first_face is not None and now - first_face > cfg.scan_timeout:
+        if first_face is not None and now - first_face > limit:
             break
         faces = vision.detect(image)
         if not faces:
@@ -113,13 +114,20 @@ def _identify(it, vision, profile: Profile, cfg: Config) -> tuple[list, Result]:
         seen.append((profile.match(v)[0], vision.liveness(image, face), v, face.yaw, face))
         seen = seen[-5:]
         if len(seen) >= FRAMES_NEEDED:
-            best = list(seen)
+            if not best or _median(seen, 0) >= _median(best, 0):
+                best = list(seen)
             still = np.ptp([s[3] for s in seen]) <= STILL
             if (still and _median(seen, 0) >= cfg.match_threshold
                     and _median(seen, 1) >= cfg.liveness_threshold):
                 _, template = profile.match(_mean([s[2] for s in seen]))
                 return seen, Result(True, "ok", _median(seen, 0), _median(seen, 1),
                                     template=template)
+            # Probably the right person: one hint, and time to act on it.
+            if (not hinted and now - first_face > cfg.scan_timeout / 2
+                    and cfg.learn_floor <= _median(seen, 0) < cfg.match_threshold
+                    and _median(seen, 1) >= cfg.liveness_threshold):
+                hinted, limit = True, cfg.scan_timeout + 4.0
+                tell("glasses_off")
     if not best:
         return [], Result(False, "dark" if dark > 3 else "noface")
     score, live = _median(best, 0), _median(best, 1)
@@ -191,8 +199,9 @@ def _recenter(it, vision, cfg, baseline, last) -> tuple[Face, Result | None]:
             return last, None
 
 
-POSES = (("enroll_front", -FRONTAL, FRONTAL, 5), ("enroll_left", 0.10, 0.40, 3),
-         ("enroll_right", -0.40, -0.10, 3), ("enroll_tilt", -0.14, 0.14, 5))
+BIN_WIDTH = 0.12       # yaw range covered by one enrollment sector
+BINS = (-3, -2, -1, 0, 1, 2, 3)  # subject's right to subject's left
+PER_BIN = 2
 
 
 @dataclass
@@ -202,41 +211,110 @@ class Enrollment:
     light: float
 
 
-def enroll(frames: Iterable, vision, tell: Tell, pose_timeout: float = 25.0) -> Enrollment | str:
-    """Capture one averaged vector per pose. Returns a reason string on failure."""
-    it = iter(frames)
-    vectors, live, light = [], [], []
-    baseline = 0.0
-    for key, low, high, count in POSES:
-        tell(key)
-        got: list[np.ndarray] = []
-        yaws: list[float] = []
-        start = None
-        for now, image in it:
-            start = start or now
-            if now - start > pose_timeout:
-                return "noface"
-            if now - start < 0.8:  # time to react to the instruction
-                continue
-            faces = vision.detect(image)
-            if not faces:
-                continue
-            face, crop = faces[0], align(image, faces[0].landmarks)
-            if usable(face, crop) or not low <= face.yaw - baseline <= high:
-                continue
-            v = vision.embed(crop)
-            if vectors and max(float(a @ v) for a in vectors) < SAME_FACE:
-                return "lost"
-            got.append(v)
-            yaws.append(face.yaw)
-            if key == "enroll_front":
-                live.append(vision.liveness(image, face))
-                light.append(quality(crop)[0])
-            if len(got) >= count:
-                break
-        if len(got) < count:
+class _Coach:
+    """Turns per-frame problems into calm instructions.
+
+    A hint appears only after the problem lasted a moment, and an instruction
+    is sent only when it differs from the one on screen.
+    """
+
+    def __init__(self, tell: Tell):
+        self._tell, self._shown, self._problem, self._since = tell, "", None, 0.0
+
+    def show(self, key: str) -> None:
+        if key != self._shown:
+            self._shown = key
+            self._tell(key)
+
+    def update(self, now: float, problem: str | None, instruction: str) -> None:
+        if problem != self._problem:
+            self._problem, self._since = problem, now
+        if problem is None:
+            self.show(instruction)
+        elif now - self._since > 0.6:
+            self.show("hint_" + problem)
+
+
+def enroll_problem(image: np.ndarray, face: Face | None, crop: np.ndarray | None) -> str | None:
+    if face is None or crop is None:
+        return "dark" if image.mean() < MIN_LIGHT else "noface"
+    light, sharp = quality(crop)
+    if light < MIN_LIGHT:
+        return "dark"
+    if face.box[2] < MIN_FACE:
+        return "closer"
+    if face.box[3] > 0.85 * image.shape[0]:
+        return "farther"
+    if sharp < MIN_SHARPNESS:
+        return "blur"
+    return "level" if face.score < MIN_SCORE else None
+
+
+def enroll(frames: Iterable, vision, tell: Tell, progress: Callable = lambda _done: None,
+           timeout: float = 90.0) -> Enrollment | str:
+    """One continuous scan: hold still, turn right, then sweep over to the left.
+
+    `progress` receives the fraction covered per sector, right to left. Returns
+    a reason string on failure.
+    """
+    coach = _Coach(tell)
+    coach.show("enroll_front")
+    front: list[tuple[np.ndarray, float, float, float]] = []
+    sectors: dict[int, list[np.ndarray]] = {b: [] for b in BINS}
+    stage, baseline, start = "front", 0.0, None
+    anchor = previous = None
+
+    def report() -> None:
+        progress([min(1.0, len(sectors[b]) / PER_BIN) for b in BINS])
+
+    for now, image in frames:
+        start = start or now
+        if now - start > timeout:
             return "noface"
-        if key == "enroll_front":
-            baseline = float(np.median(yaws))
-        vectors.append(_mean(got))
-    return Enrollment(vectors, float(np.median(live)), float(np.median(light)))
+        faces = vision.detect(image)
+        face = faces[0] if faces else None
+        crop = align(image, face.landmarks) if face else None
+        problem = enroll_problem(image, face, crop)
+        moved = previous is not None and face is not None and _jumped(previous, face)
+        previous = face or previous
+        if stage == "front":
+            if problem or abs(face.yaw) > FRONTAL or moved:
+                front.clear()
+                coach.update(now, problem, "enroll_front")
+                continue
+            coach.update(now, None, "hold_still")
+            front.append((vision.embed(crop), face.yaw, vision.liveness(image, face),
+                          quality(crop)[0]))
+            if np.ptp([f[1] for f in front]) > STILL:
+                front.clear()
+            if len(front) >= 6:
+                baseline = float(np.median([f[1] for f in front]))
+                anchor = _mean([f[0] for f in front])
+                sectors[0] = [anchor] * PER_BIN
+                report()
+                stage = "right"
+                coach.show("enroll_right")
+            continue
+
+        coach.update(now, problem, "enroll_" + stage)
+        if problem:
+            continue
+        sector = round((face.yaw - baseline) / BIN_WIDTH)
+        if sector in sectors and len(sectors[sector]) < PER_BIN:
+            v = vision.embed(crop)
+            if max(float(v @ anchor), *(float(v @ o) for vs in sectors.values() for o in vs)) \
+                    < SAME_FACE:
+                return "lost"
+            sectors[sector].append(v)
+            report()
+        # A direction ends when its outermost sector is full or overshot.
+        if stage == "right" and (sector < BINS[0] or len(sectors[BINS[0]]) >= PER_BIN):
+            stage = "left"
+        elif stage == "left" and (sector > BINS[-1] or len(sectors[BINS[-1]]) >= PER_BIN):
+            stage = "again"
+        if all(len(vs) >= PER_BIN for vs in sectors.values()):
+            coach.show("enroll_done")
+            return Enrollment([_mean(sectors[b]) for b in sorted(BINS, key=abs)],
+                              float(np.median([f[2] for f in front])),
+                              float(np.median([f[3] for f in front])))
+    return "noface"

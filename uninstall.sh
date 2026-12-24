@@ -13,6 +13,10 @@ systemctl disable --now sima
 rm -f /etc/systemd/system/sima.service
 systemctl daemon-reload
 rm -f /usr/lib64/security/pam_sima.so /usr/lib/*/security/pam_sima.so /usr/local/bin/sima
+rm -f /usr/local/bin/sima-setup /usr/share/applications/io.github.canyorg.Sima.desktop \
+    /usr/share/icons/hicolor/scalable/apps/io.github.canyorg.Sima.svg \
+    /usr/share/polkit-1/actions/io.github.canyorg.sima.policy
+rm -rf /usr/share/gnome-shell/extensions/sima@canyorg.github.io
 rm -rf /opt/sima /etc/sima /var/lib/sima /var/lib/sima-models /run/sima
 rm -f /etc/credstore.encrypted/sima.key /etc/pam.d/.*.before-sima
 command -v semodule >/dev/null && semodule -r sima

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <action id="io.github.canyorg.sima.enroll">
+    <description>Set up face unlock</description>
+    <description xml:lang="tr">Yüz tanımayı ayarla</description>
+    <description xml:lang="de">Gesichtserkennung einrichten</description>
+    <message>Authentication is required to save your face for unlocking</message>
+    <message xml:lang="tr">Yüzünü kaydetmek için kimlik doğrulaması gerekiyor</message>
+    <message xml:lang="de">Zum Speichern deines Gesichts ist eine Anmeldung nötig</message>
+    <defaults>
+      <allow_any>no</allow_any>
+      <allow_inactive>no</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/opt/sima/venv/bin/sima-ui-helper</annotate>
+  </action>
+</policyconfig>

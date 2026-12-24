@@ -30,7 +30,24 @@ from sima.cli import main
 main()
 EOF
 chmod 0755 /opt/sima/venv/bin/sima
+sed 's/import main/import ui_helper/; s/^main()/ui_helper()/' /opt/sima/venv/bin/sima \
+    > /opt/sima/venv/bin/sima-ui-helper
+chmod 0755 /opt/sima/venv/bin/sima-ui-helper
 ln -sf /opt/sima/venv/bin/sima /usr/local/bin/sima
+
+if command -v gnome-shell >/dev/null; then
+    echo "==> Setup window and on-screen indicator"
+    if command -v dnf >/dev/null; then dnf install -y -q gjs gtk4 libadwaita; fi
+    EXT=/usr/share/gnome-shell/extensions/sima@canyorg.github.io
+    install -d "$EXT"
+    install -m 0644 ui/extension/{extension.js,mark.js,metadata.json} "$EXT/"
+    install -m 0755 ui/sima-setup.js /usr/local/bin/sima-setup
+    install -Dm 0644 ui/io.github.canyorg.Sima.desktop /usr/share/applications/io.github.canyorg.Sima.desktop
+    install -Dm 0644 ui/io.github.canyorg.Sima.svg \
+        /usr/share/icons/hicolor/scalable/apps/io.github.canyorg.Sima.svg
+    install -Dm 0644 ui/io.github.canyorg.sima.policy \
+        /usr/share/polkit-1/actions/io.github.canyorg.sima.policy
+fi
 
 echo "==> PAM module"
 make -s clean
@@ -72,8 +89,11 @@ systemctl restart sima
 cat <<'EOF'
 
 Installed. Next:
-  sudo sima enroll                    record your face
+  sima-setup                          record your face (or: sudo sima enroll)
   sudo sima test                      watch the measurements
   sudo sima pam enable sudo           try it with sudo first (keep a root shell open)
   sudo sima pam enable gdm-password   then the login and lock screen
+
+On-screen indicator: log out and in once, then run (without sudo)
+  gnome-extensions enable sima@canyorg.github.io
 EOF

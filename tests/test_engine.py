@@ -144,3 +144,42 @@ def test_learning_cannot_drift():
     assert len(p.learned) <= 8
     assert all(p.anchor_score(t.vector) >= 0.30 for t in p.learned)
     assert not p.learn(OTHER, 0.30, 8)
+
+
+def sweep(*spans, step=0.02):
+    """Yaw values for a slow head movement through the given points."""
+    out = [spans[0]] * 12
+    for a, b in zip(spans, spans[1:], strict=False):
+        out += list(np.arange(a, b, step if b > a else -step))
+    return [Shot(yaw=float(y)) for y in out]
+
+
+def test_enroll_right_to_left():
+    said, seen = [], []
+    e = engine.enroll(film(sweep(0, -0.42, 0.42)), FakeVision(), said.append, seen.append)
+    assert len(e.vectors) == 7
+    assert said == ["enroll_front", "hold_still", "enroll_right", "enroll_left", "enroll_done"]
+    assert seen[0] == [0, 0, 0, 1, 0, 0, 0] and seen[-1] == [1] * 7
+
+
+def test_enroll_asks_again_when_too_fast():
+    said = []
+    shots = sweep(0, -0.6, 0.6, step=0.15) + sweep(0.42, -0.42, 0.42)[12:]
+    assert len(engine.enroll(film(shots), FakeVision(), said.append).vectors) == 7
+    assert "enroll_again" in said
+
+
+def test_enroll_hints_and_other_face():
+    said = []
+    engine.enroll(film([Shot(empty=True)] * 30 + sweep(0, -0.42, 0.42)), FakeVision(), said.append)
+    assert said[1] == "hint_noface"
+    shots = sweep(0, -0.2) + [Shot(yaw=-0.3, who=OTHER)] * 5
+    assert engine.enroll(film(shots), FakeVision(), said.append) == "lost"
+
+
+def test_glasses_hint_then_success():
+    shots = [Shot(who=similar(ME, 0.36))] * 60 + STILL + STILL + [Shot(yaw=0.35)] * 3
+    r, said = run(shots)
+    assert r.ok and said == ["glasses_off", "left"]
+    # A stranger gets no such help.
+    assert run([Shot(who=OTHER)] * 200)[1] == []

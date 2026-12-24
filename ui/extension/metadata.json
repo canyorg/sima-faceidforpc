@@ -1,0 +1,8 @@
+{
+  "uuid": "sima@canyorg.github.io",
+  "name": "Sima indicator",
+  "description": "Shows face unlock progress on the desktop and the lock screen.",
+  "url": "https://github.com/canyorg/sima",
+  "shell-version": ["46", "47", "48", "49", "50"],
+  "session-modes": ["user", "unlock-dialog"]
+}

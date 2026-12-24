@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Sima Face Unlock
+Name[tr]=Sima Yüz Tanıma
+Name[de]=Sima Gesichtserkennung
+Comment=Set up face unlock
+Comment[tr]=Yüz tanımayı ayarla
+Comment[de]=Gesichtserkennung einrichten
+Exec=/usr/local/bin/sima-setup
+Icon=io.github.canyorg.Sima
+Categories=GNOME;GTK;Settings;

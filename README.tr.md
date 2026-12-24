@@ -3,6 +3,8 @@
 Sıradan web kameraları için Linux yüz tanıma: `sudo`, GDM giriş ve kilit ekranı.
 
 - **Değişen halini öğrenir.** Gözlük, sakal ya da yeni saç yüzünden emin olamazsa şifreni ister. Şifre doğruysa o halini hatırlar.
+- **Yönlendirmeli ayarlama ekranı var.** Sabit dur, sonra başını sağdan sola çevir. Çember doldukça ilerler. Gözlük için ikinci tarama yapılır.
+- **Ekranda simge çıkar.** GNOME masaüstünde ve kilit ekranında ne yapacağını söyler: hareket etme, soluna çevir, gözlüğünü çıkar.
 - **Rastgele yöne baş çevirme ister.** Fotoğraf bunu yapamaz. Yanlış yöne dönülürse bir sonraki şifreye kadar yüz tanıma kapanır.
 - **Şu durumlarda önce şifre ister:** yeniden başlatma, 72 saat, üç başarısız deneme.
 - **Fotoğraf saklamaz.** Yalnızca şifreli yüz vektörleri tutulur. TPM varsa anahtarı o korur.
@@ -15,9 +17,11 @@ Sıradan web kameraları için Linux yüz tanıma: `sudo`, GDM giriş ve kilit e
 ```bash
 git clone https://github.com/canyorg/sima && cd sima
 sudo ./install.sh
-sudo sima enroll
+sima-setup
 sudo sima test
 ```
+
+Simge için bir kez oturumu kapatıp aç, sonra: `gnome-extensions enable sima@canyorg.github.io`
 
 Kurulum giriş ayarlarına dokunmaz. İkinci bir terminalde `sudo -i` açık dururken önce `sudo` için etkinleştir, çalışırsa kilit ekranına geç:
 

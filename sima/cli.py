@@ -23,11 +23,37 @@ def request(line: str, live: bool = False) -> bool:
             if reply.startswith("MSG "):
                 print(("\r\033[K" if live else "") + reply[4:].rstrip(),
                       end="" if live else "\n", flush=True)
-            else:
+            elif not reply.startswith("EVT "):
                 if live:
                     print()
                 return reply.strip() == "OK"
     return False
+
+
+def ui_helper() -> None:
+    """Root side of the setup window, started through pkexec.
+
+    Reads "scan LABEL" lines and relays the daemon's answers. It only ever
+    touches the profile of the user who started pkexec.
+    """
+    user = pwd.getpwuid(int(os.environ["PKEXEC_UID"])).pw_name
+    print("READY", flush=True)
+    for command in sys.stdin:
+        label = command.strip().removeprefix("scan ")
+        if label not in ("default", "glasses"):
+            continue
+        with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
+            try:
+                s.connect(str(config.load().socket_path))
+            except OSError as e:
+                print(f"MSG {e.strerror}\nNO", flush=True)
+                continue
+            s.sendall(f"ENROLL {user} {label} 0 ui\n".encode())
+            last = ""
+            for last in s.makefile("r", encoding="utf-8"):
+                print(last, end="", flush=True)
+            if last.strip() not in ("OK", "NO"):
+                print("NO", flush=True)
 
 
 def doctor() -> bool:

@@ -5,7 +5,11 @@ import os
 from pathlib import Path
 
 _TEXT = {
-    "look": ("Look at the camera", "Kameraya bak", "In die Kamera schauen"),
+    "look": ("Look at the camera and hold still", "Kameraya bak, hareket etme",
+             "In die Kamera schauen und stillhalten"),
+    "glasses_off": ("Not sure it is you. If you wear glasses, take them off",
+                    "Emin olamadım. Gözlüğün varsa çıkar",
+                    "Nicht sicher. Falls du eine Brille trägst, nimm sie ab"),
     "left": ("Turn your head to your LEFT", "Başını SOLUNA çevir", "Kopf nach LINKS drehen"),
     "right": ("Turn your head to your RIGHT", "Başını SAĞINA çevir", "Kopf nach RECHTS drehen"),
     "center": ("Look straight ahead again", "Tekrar düz bak", "Wieder geradeaus schauen"),
@@ -39,12 +43,41 @@ _TEXT = {
                "Kamera nicht verfügbar, bitte Passwort eingeben"),
     "enroll_front": ("Look straight at the camera", "Kameraya düz bak",
                      "Gerade in die Kamera schauen"),
-    "enroll_left": ("Turn slightly to your left", "Hafifçe soluna dön", "Leicht nach links drehen"),
-    "enroll_right": ("Turn slightly to your right", "Hafifçe sağına dön",
-                     "Leicht nach rechts drehen"),
-    "enroll_tilt": ("Face front and lift or lower your chin a little",
-                    "Öne bak, çeneni biraz kaldır ya da indir",
-                    "Nach vorn schauen und das Kinn leicht heben oder senken"),
+    "hold_still": ("Hold still", "Hareket etme", "Stillhalten"),
+    "enroll_right": ("Slowly turn your head to your right", "Başını yavaşça sağına çevir",
+                     "Kopf langsam nach rechts drehen"),
+    "enroll_left": ("Now slowly turn all the way to your left", "Şimdi yavaşça soluna kadar çevir",
+                    "Jetzt langsam ganz nach links drehen"),
+    "enroll_again": ("Almost done. Move from side to side, more slowly",
+                     "Az kaldı. Bir yandan öbürüne daha yavaş çevir",
+                     "Fast fertig. Noch einmal langsamer hin und her drehen"),
+    "enroll_failed": ("Could not get enough clear pictures. Try again with more light",
+                      "Yeterince net görüntü alınamadı. Daha aydınlık bir yerde tekrar dene",
+                      "Nicht genug klare Bilder. Bitte mit mehr Licht wiederholen"),
+    "enroll_lost": ("The face changed during the scan. Try again",
+                    "Tarama sırasında yüz değişti. Tekrar dene",
+                    "Das Gesicht hat während des Scans gewechselt. Bitte wiederholen"),
+    "enroll_other": ("This does not look like the enrolled person. If it is you, use "
+                     "'sima enroll LABEL --force' in a terminal",
+                     "Kayıtlı kişiye benzemiyor. Bu sensen terminalde "
+                     "'sima enroll ETİKET --force' kullan",
+                     "Das sieht nicht nach der registrierten Person aus. Falls doch: "
+                     "'sima enroll NAME --force' im Terminal"),
+    "enroll_weak": ("Saved, but the live-face check is weak in this light. Put a light in front "
+                    "of you, or unlocking will often fail",
+                    "Kaydedildi ama bu ışıkta canlılık kontrolü zayıf. Önünden ışık al, "
+                    "yoksa kilit çoğu zaman açılmaz",
+                    "Gespeichert, aber die Lebenderkennung ist bei diesem Licht schwach. "
+                    "Bitte Licht von vorn"),
+    "enroll_done": ("Done", "Tamamlandı", "Fertig"),
+    "hint_noface": ("Move your face into the circle", "Yüzünü çemberin içine getir",
+                    "Gesicht in den Kreis bewegen"),
+    "hint_closer": ("Move closer", "Biraz yaklaş", "Näher kommen"),
+    "hint_farther": ("Move back a little", "Biraz uzaklaş", "Etwas zurückgehen"),
+    "hint_dark": ("Too dark. Turn on a light in front of you", "Çok karanlık. Önünden ışık aç",
+                  "Zu dunkel. Licht vor dir einschalten"),
+    "hint_blur": ("Move more slowly", "Daha yavaş hareket et", "Langsamer bewegen"),
+    "hint_level": ("Keep your head upright", "Başını dik tut", "Kopf gerade halten"),
 }
 LANGUAGES = ("en", "tr", "de")
 

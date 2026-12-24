@@ -13,13 +13,14 @@ LoadCredentialEncrypted=sima.key:/etc/credstore.encrypted/sima.key
 StateDirectory=sima
 StateDirectoryMode=0700
 RuntimeDirectory=sima
-RuntimeDirectoryMode=0700
+RuntimeDirectoryMode=0711
 # Keeps the lockout counters across daemon restarts. A reboot clears them.
 RuntimeDirectoryPreserve=yes
 
 DevicePolicy=closed
 DeviceAllow=char-video4linux rw
-CapabilityBoundingSet=
+# Only to hand each user the file behind the on-screen indicator.
+CapabilityBoundingSet=CAP_CHOWN
 RestrictAddressFamilies=AF_UNIX
 PrivateNetwork=yes
 PrivateTmp=yes
