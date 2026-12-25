@@ -38,10 +38,10 @@ Das sagt die Anzeige oben am Bildschirm:
 
 ## Voraussetzungen
 
-- Hauptziel ist Fedora. Debian und Ubuntu sollten ebenfalls funktionieren.
+- Fedora 43 und 44, Ubuntu 24.04, 26.04 und 26.10 oder Debian 13. Die Installation wird auf allen getestet.
 - Python 3.12 oder neuer und systemd
 - Eine Webcam
-- GNOME 46 bis 50 für Fenster und Anzeige. Ohne GNOME funktioniert alles Übrige im Terminal.
+- GNOME 46 bis 51 für Fenster und Anzeige. Ohne GNOME funktioniert alles Übrige im Terminal.
 
 ## Installation
 
@@ -78,6 +78,16 @@ sudo sima pam enable gdm-password
 ```bash
 sudo sima login-indicator enable
 ```
+
+## Windows
+
+Die Windows-Version sperrt den Bildschirm, wenn du weggehst, und erinnert ans gerade Sitzen. Beides ist zunächst aus.
+
+[Sima.exe herunterladen](https://github.com/canyorg/sima-faceidforlinux/releases/latest) und starten. Keine Installation nötig. Die Datei ist nicht signiert, deshalb warnt Windows beim ersten Mal.
+
+**Sie meldet dich nicht mit dem Gesicht an.** Dafür müsste dein Passwort gespeichert und dem Anmeldebildschirm übergeben werden, was mit einer gewöhnlichen Webcam nicht sicher ist. Nutze dafür Windows Hello. Mehr dazu: [windows/README.md](windows/README.md) (Englisch).
+
+<img src="docs/img/windows.de.png" width="420" alt="Sima unter Windows">
 
 ## Automatisches Sperren und Haltungserinnerung
 

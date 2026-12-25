@@ -38,10 +38,10 @@ What the indicator at the top of the screen says:
 
 ## Requirements
 
-- Fedora is the main target. Debian and Ubuntu should work too.
+- Fedora 43 and 44, Ubuntu 24.04, 26.04 and 26.10, or Debian 13. Installation is tested on each of them.
 - Python 3.12 or newer and systemd
 - A webcam
-- GNOME 46 to 50 for the window and the indicator. Without GNOME, everything else works in the terminal.
+- GNOME 46 to 51 for the window and the indicator. Without GNOME, everything else works in the terminal.
 
 ## Installation
 
@@ -78,6 +78,16 @@ sudo sima pam enable gdm-password
 ```bash
 sudo sima login-indicator enable
 ```
+
+## Windows
+
+The Windows version locks the screen when you walk away and reminds you to sit up straight. Both are off at first.
+
+[Download Sima.exe](https://github.com/canyorg/sima-faceidforlinux/releases/latest) and run it. It needs no installation. The file is not signed, so Windows shows a warning the first time.
+
+**It does not sign you in with your face.** For that, Windows needs your stored password inside its sign-in screen, which is not safe with an ordinary webcam. Use Windows Hello instead. Details: [windows/README.md](windows/README.md).
+
+<img src="docs/img/windows.en.png" width="420" alt="Sima on Windows">
 
 ## Automatic locking and posture reminder
 

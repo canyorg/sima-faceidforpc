@@ -38,10 +38,10 @@ Ekranın üstündeki simgenin söyledikleri:
 
 ## Gerekenler
 
-- Asıl hedef Fedora. Debian ve Ubuntu'da da çalışması beklenir.
+- Fedora 43 ve 44, Ubuntu 24.04, 26.04 ve 26.10 ya da Debian 13. Kurulum bunların hepsinde test edilir.
 - Python 3.12 ya da yenisi ve systemd
 - Bir web kamerası
-- Pencere ve simge için GNOME 46–50. GNOME yoksa geri kalan her şey terminalde çalışır.
+- Pencere ve simge için GNOME 46–51. GNOME yoksa geri kalan her şey terminalde çalışır.
 
 ## Kurulum
 
@@ -78,6 +78,16 @@ sudo sima pam enable gdm-password
 ```bash
 sudo sima login-indicator enable
 ```
+
+## Windows
+
+Windows sürümü sen uzaklaşınca ekranı kilitler ve dik oturmanı hatırlatır. İkisi de kapalı gelir.
+
+[Sima.exe dosyasını indir](https://github.com/canyorg/sima-faceidforlinux/releases/latest) ve çalıştır. Kurulum gerekmez. Dosya imzalı olmadığı için Windows ilk seferde uyarır.
+
+**Yüzle Windows oturumu açmaz.** Bunun için şifrenin saklanıp Windows giriş ekranına verilmesi gerekir; sıradan bir kamerayla bu güvenli değildir. Onun yerine Windows Hello kullan. Ayrıntılar: [windows/README.md](windows/README.md) (İngilizce).
+
+<img src="docs/img/windows.tr.png" width="420" alt="Windows'ta Sima">
 
 ## Otomatik kilit ve duruş uyarısı
 

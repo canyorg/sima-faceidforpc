@@ -69,14 +69,15 @@ gsettings set org.gnome.desktop.notifications show-banners false
 gnome-shell --headless --wayland --virtual-monitor 1000x600 --unsafe-mode > "$1/shell.log" 2>&1 &
 sleep 40
 /opt/sima/venv/bin/python docs/tools/publish_state.py look en; sleep 1.5
-LC_ALL=C gnome-extensions info sima@canyorg.github.io > "$1/extension.txt"
+gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.gnome.Shell.Eval \
+    "'state ' + Main.extensionManager.lookup('sima@canyorg.github.io').state" > "$1/extension.txt"
 gdbus call --session -d org.gnome.Shell.Screenshot -o /org/gnome/Shell/Screenshot \
     -m org.gnome.Shell.Screenshot.Screenshot false false "$1/shell.png"
 IN
     HOME=$(mktemp -d) timeout 120 dbus-run-session bash /tmp/shell.sh "$OUT" >/dev/null 2>&1 || true
     cat "$OUT/extension.txt" || true
     grep -A6 "JS ERROR" "$OUT/shell.log" || true
-    grep -q "State: ACTIVE" "$OUT/extension.txt" || { tail -20 "$OUT/shell.log"; fail "extension"; }
+    grep -q "state 1\b" "$OUT/extension.txt" || { tail -20 "$OUT/shell.log"; fail "extension"; }
 
     step "Sima window"
     cat > /tmp/window.sh <<'IN'

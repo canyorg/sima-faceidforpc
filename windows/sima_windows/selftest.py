@@ -81,7 +81,8 @@ def _run(out: Path, video: str, note) -> None:
                 box = (w // 2 - 280, 10, w // 2 + 280, 110)
             else:
                 x, y = a.root.winfo_rootx(), a.root.winfo_rooty()
-                box = (x - 14, y - 44, x + a.root.winfo_width() + 14, y + a.root.winfo_height() + 14)
+                right, bottom = x + a.root.winfo_width(), y + a.root.winfo_height()
+                box = (x - 14, y - 44, right + 14, bottom + 14)
             ImageGrab.grab(box).save(out / f"{name}.{language}.png")
         backdrop = tk.Toplevel(a.root, bg="#0a4a8a")
         backdrop.overrideredirect(True)
