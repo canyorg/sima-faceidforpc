@@ -7,6 +7,7 @@ export const COLORS = {
     right: [0.55, 0.95, 0.55],
     ok: [0.55, 0.95, 0.55],
     posture: [1.0, 0.82, 0.35],
+    away: [1.0, 0.82, 0.35],
     fail: [1.0, 0.66, 0.30],
 };
 
@@ -72,6 +73,18 @@ export function drawMark(cr, size, state, t) {
         drawEyes(cr, shake, 1);
         cr.moveTo(shake - 15, 15);
         cr.lineTo(shake + 15, 15);
+        cr.stroke();
+    } else if (state === 'away') {
+        // A padlock that snaps shut.
+        const open = Math.max(0, 1 - Math.max(0, t - 0.4) / 0.25) * 8;
+        cr.rectangle(-16, -2, 32, 24);
+        cr.fillPreserve();
+        cr.stroke();
+        cr.newSubPath();
+        cr.arc(0, -8 - open, 10, Math.PI, TAU);
+        cr.lineTo(10, -4 - open);
+        cr.moveTo(-10, -8 - open);
+        cr.lineTo(-10, -2);
         cr.stroke();
     } else if (state === 'posture') {
         // Slumped, then sitting up, over and over.

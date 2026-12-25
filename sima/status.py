@@ -1,7 +1,8 @@
 """Publishes what the daemon is doing, for the on-screen indicator.
 
 One small file per user, readable by that user only. It carries no
-measurements and nothing reads it back: it cannot influence a decision.
+measurements. The daemon never reads it back, so it cannot influence who gets in.
+The extension acts on one state only, "away", by locking the screen.
 """
 from __future__ import annotations
 
@@ -15,8 +16,11 @@ from pathlib import Path
 
 log = logging.getLogger("simad")
 ICONS = {"left": "left", "right": "right", "ok": "ok", "posture_good": "ok",
-         "posture_low": "posture", "posture_close": "posture", "posture_tilt": "posture"}
+         "posture_low": "posture", "posture_close": "posture", "posture_tilt": "posture",
+         "away": "away", "away_here": "ok"}
 SCANNING = {"look", "center", "glasses_off", "posture_learn"}
+
+LOCK_IN = 10  # seconds the user has to move the mouse and keep the screen open
 
 
 class Status:
@@ -34,12 +38,23 @@ class Status:
         state = ICONS.get(key, "scan" if key in SCANNING else "fail")
         try:
             uid = pwd.getpwnam(user).pw_uid
-            line = json.dumps({"state": state, "text": text, "time": time.monotonic()})
+            data = {"state": state, "text": text, "time": time.monotonic()}
+            if state == "away":
+                data["lock_in"] = LOCK_IN
+            line = json.dumps(data)
             self._write(str(uid), line, 0o400, uid)
             if login:
                 self._write("login", line, 0o444, None)
         except (KeyError, OSError) as e:
             log.warning("indicator: %s", e)  # cosmetic, never fail a login over it
+
+    def settings(self, user: str, **data: object) -> None:
+        """What is switched on, for the settings window. Readable by the user only."""
+        try:
+            uid = pwd.getpwnam(user).pw_uid
+            self._write(f"{uid}.settings", json.dumps(data), 0o400, uid)
+        except (KeyError, OSError) as e:
+            log.warning("settings: %s", e)
 
     def _write(self, name: str, line: str, mode: int, owner: int | None) -> None:
         fd, tmp = tempfile.mkstemp(dir=self._dir)

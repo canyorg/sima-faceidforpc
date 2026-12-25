@@ -1,5 +1,6 @@
 // Shows what the sima daemon is doing at the top of the screen, on the desktop,
-// the lock screen and the login screen. Display only: it cannot unlock anything.
+// the lock screen and the login screen. It can lock the screen when
+// the daemon reports that nobody is there. It can never unlock anything.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -13,6 +14,7 @@ import {drawMark} from './mark.js';
 
 const ICON = 44;
 const HIDE_AFTER = {ok: 1200, fail: 3500, posture: 6000};  // ms
+const BUSY = 30000;  // input this recent means somebody is there after all
 const GIVE_UP_AFTER = 20000;                // if the daemon dies mid-scan
 
 export default class SimaExtension extends Extension {
@@ -62,7 +64,7 @@ export default class SimaExtension extends Extension {
     }
 
     _stopTimers() {
-        for (const name of ['_frameId', '_hideId']) {
+        for (const name of ['_frameId', '_hideId', '_countId']) {
             if (this[name])
                 GLib.source_remove(this[name]);
             this[name] = 0;
@@ -90,10 +92,36 @@ export default class SimaExtension extends Extension {
         if (data.time === this._seen || age > 5)
             return;
         this._seen = data.time;
-        if (data.text)
+        if (data.state === 'away')
+            this._countDown(data.text, data.lock_in);
+        else if (data.text)
             this._show(data.state, data.text);
         else
             this._hide();
+    }
+
+    _countDown(text, seconds) {
+        const idle = () => global.backend.get_core_idle_monitor().get_idletime();
+        if (Main.sessionMode.isLocked || Main.sessionMode.isGreeter || idle() < BUSY)
+            return;
+        const start = GLib.get_monotonic_time();
+        let left = seconds;
+        this._show('away', `${text} (${left})`);
+        this._countId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
+            // Any key or mouse movement since the start keeps the screen open.
+            if (idle() < (GLib.get_monotonic_time() - start) / 1000) {
+                this._countId = 0;
+                this._hide();
+                return GLib.SOURCE_REMOVE;
+            }
+            this._label.text = `${text} (${--left})`;
+            if (left > 0)
+                return GLib.SOURCE_CONTINUE;
+            this._countId = 0;
+            this._hide();
+            Main.screenShield?.lock(true);
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     _show(state, text) {

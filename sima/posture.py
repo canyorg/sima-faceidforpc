@@ -1,6 +1,8 @@
-"""Optional posture reminder: compares the face position with a saved upright one.
+"""The two optional helpers that look at the camera now and then.
 
-Nothing but five numbers per user is stored, and no picture leaves the daemon.
+Posture: compares the face position with a saved upright one. Away: notices
+that nobody sits in front of an unlocked screen. Both are off until the user
+turns them on. Only a few numbers are stored and no picture leaves the daemon.
 """
 from __future__ import annotations
 
@@ -63,6 +65,22 @@ def look(frames: Iterable, vision, accept=lambda image, face: True,
     return Pose(*(float(np.median([getattr(p, k) for p in poses])) for k in ("y", "size", "roll")))
 
 
+def presence(frames: Iterable, vision, stop=lambda: False) -> str:
+    """"here", "nobody" or "unclear". Any face counts as somebody."""
+    start, seen, light = None, 0, 0.0
+    for now, image in frames:
+        start = start or now
+        if stop():
+            return "unclear"
+        if vision.detect(image):
+            return "here"
+        seen, light = seen + 1, light + float(image.mean())
+        if now - start > SECONDS:
+            break
+    # A dark room or a covered lens says nothing about who is there.
+    return "nobody" if seen >= 5 and light / seen >= 22 else "unclear"
+
+
 def judge(now: Pose, upright: Pose, cfg: Config) -> str | None:
     """Message key of the worst problem, or None if the user sits well."""
     problems = {
@@ -74,10 +92,10 @@ def judge(now: Pose, upright: Pose, cfg: Config) -> str | None:
     return worst if problems[worst] > 1 else None
 
 
-def path(cfg: Config, user: str) -> Path:
+def path(cfg: Config, user: str, kind: str = "posture") -> Path:
     if not USER_RE.fullmatch(user):
         raise ValueError("invalid user name")
-    return Path(cfg.state_dir) / f"{user}.posture"
+    return Path(cfg.state_dir) / f"{user}.{kind}"
 
 
 def save(cfg: Config, user: str, s: Settings) -> None:
@@ -92,27 +110,38 @@ def load(cfg: Config, user: str) -> Settings | None:
         return None
 
 
-def present_users() -> set[str]:
-    """Users at an active, unlocked, non-idle local session, according to logind."""
+def away_path(cfg: Config, user: str) -> Path:
+    return path(cfg, user, "away")
+
+
+def load_away(cfg: Config, user: str) -> float | None:
+    """Minutes between checks, or None when switched off."""
+    try:
+        return float(away_path(cfg, user).read_text())
+    except (OSError, ValueError):
+        return None
+
+
+def present_users() -> dict[str, bool]:
+    """Users with an active, unlocked local session, and whether it is idle."""
     try:
         ids = [p.name for p in Path("/run/systemd/sessions").iterdir() if p.name.isalnum()]
         if not ids:
-            return set()
+            return {}
         out = subprocess.run(
             ["loginctl", "show-session", *ids, "-p", "Name", "-p", "Active", "-p", "Remote",
              "-p", "Class", "-p", "LockedHint", "-p", "IdleHint"],
             capture_output=True, text=True, timeout=5, check=False).stdout
     except (OSError, subprocess.TimeoutExpired):
-        return set()
+        return {}
     return parse_sessions(out)
 
 
-def parse_sessions(text: str) -> set[str]:
-    wanted = {"Active": "yes", "Remote": "no", "Class": "user", "LockedHint": "no",
-              "IdleHint": "no"}
-    users = set()
+def parse_sessions(text: str) -> dict[str, bool]:
+    wanted = {"Active": "yes", "Remote": "no", "Class": "user", "LockedHint": "no"}
+    users = {}
     for block in text.split("\n\n"):
         s = dict(line.split("=", 1) for line in block.splitlines() if "=" in line)
-        if all(s.get(k) == v for k, v in wanted.items()):
-            users.add(s.get("Name", ""))
-    return users - {""}
+        if s.get("Name") and all(s.get(k) == v for k, v in wanted.items()):
+            users[s["Name"]] = s.get("IdleHint") == "yes"
+    return users

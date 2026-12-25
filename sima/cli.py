@@ -5,6 +5,7 @@ import argparse
 import ast
 import os
 import pwd
+import re
 import socket
 import subprocess
 import sys
@@ -32,28 +33,40 @@ def request(line: str, live: bool = False) -> bool:
     return False
 
 
-def ui_helper() -> None:
-    """Root side of the setup window, started through pkexec.
+UI_COMMAND = re.compile(r"scan (?P<label>default|glasses)"
+                        r"|(?P<what>posture|away) (?P<value>off|on \d{1,3})")
 
-    Reads "scan LABEL" lines and relays the daemon's answers. It only ever
+
+def ui_helper() -> None:
+    """Root side of the Sima window, started through pkexec.
+
+    Reads one command per line and relays the daemon's answers. It only ever
     touches the profile of the user who started pkexec.
     """
     user = pwd.getpwuid(int(os.environ["PKEXEC_UID"])).pw_name
     print("READY", flush=True)
     for command in sys.stdin:
-        label = command.strip().removeprefix("scan ")
-        if label not in ("default", "glasses"):
+        m = UI_COMMAND.fullmatch(command.strip())
+        if not m:
+            print("NO", flush=True)
             continue
+        if m["label"]:
+            line = f"ENROLL {user} {m['label']} 0 ui"
+        else:
+            line = f"{m['what'].upper()} {user} {m['value']}"
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
             try:
                 s.connect(str(config.load().socket_path))
             except OSError as e:
                 print(f"MSG {e.strerror}\nNO", flush=True)
                 continue
-            s.sendall(f"ENROLL {user} {label} 0 ui\n".encode())
+            s.sendall(line.encode() + b"\n")
             last = ""
-            for last in s.makefile("r", encoding="utf-8"):
-                print(last, end="", flush=True)
+            try:
+                for last in s.makefile("r", encoding="utf-8"):
+                    print(last, end="", flush=True)
+            except BrokenPipeError:  # the window was closed; hanging up cancels the scan
+                os._exit(0)
             if last.strip() not in ("OK", "NO"):
                 print("NO", flush=True)
 
@@ -203,6 +216,9 @@ def main() -> None:
     i = sub.add_parser("posture", help="remind you to sit up straight")
     i.add_argument("action", choices=("on", "off", "now"))
     i.add_argument("minutes", nargs="?", type=float, default=5, help="1 to 120, default 5")
+    i = sub.add_parser("away", help="lock the screen when nobody sits in front of it")
+    i.add_argument("action", choices=("on", "off", "now"))
+    i.add_argument("minutes", nargs="?", type=float, default=20, help="1 to 120, default 20")
     i = sub.add_parser("indicator", help="show the indicator on the desktop and lock screen")
     i.add_argument("action", choices=("enable", "disable"))
     i = sub.add_parser("login-indicator", help="show the indicator on the GDM login screen")
@@ -250,7 +266,7 @@ def main() -> None:
     line = f"{a.cmd.upper()} {a.user}"
     if a.cmd == "enroll":
         line += f" {a.label} {int(a.force)}"
-    elif a.cmd == "posture":
+    elif a.cmd in ("posture", "away"):
         line += f" {a.action}" + (f" {a.minutes}" if a.action == "on" else "")
     elif a.cmd == "remove":
         line += f" {a.label}"

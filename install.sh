@@ -41,6 +41,7 @@ if command -v gnome-shell >/dev/null; then
     EXT=/usr/share/gnome-shell/extensions/sima@canyorg.github.io
     install -d "$EXT"
     install -m 0644 ui/extension/{extension.js,mark.js,metadata.json} "$EXT/"
+    install -Dm 0644 ui/text.js /usr/share/sima/text.js
     install -m 0755 ui/sima-setup.js /usr/local/bin/sima-setup
     install -Dm 0644 ui/io.github.canyorg.Sima.desktop /usr/share/applications/io.github.canyorg.Sima.desktop
     install -Dm 0644 ui/io.github.canyorg.Sima.svg \
@@ -93,7 +94,7 @@ fi
 cat <<'EOF'
 
 Installed. Next:
-  sima-setup                          record your face (or: sudo sima enroll)
+  sima-setup                          the Sima window (or: sudo sima enroll)
   sudo sima test                      watch the measurements
   sudo sima pam enable sudo           try it with sudo first (keep a root shell open)
   sudo sima pam enable gdm-password   then the login and lock screen

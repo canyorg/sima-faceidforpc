@@ -3,12 +3,14 @@
   "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
   <action id="io.github.canyorg.sima.enroll">
-    <description>Set up face unlock</description>
-    <description xml:lang="tr">Yüz tanımayı ayarla</description>
-    <description xml:lang="de">Gesichtserkennung einrichten</description>
-    <message>Authentication is required to save your face for unlocking</message>
-    <message xml:lang="tr">Yüzünü kaydetmek için kimlik doğrulaması gerekiyor</message>
-    <message xml:lang="de">Zum Speichern deines Gesichts ist eine Anmeldung nötig</message>
+    <description>Change Sima settings</description>
+    <description xml:lang="tr">Sima ayarlarını değiştir</description>
+    <description xml:lang="de">Sima-Einstellungen ändern</description>
+    <description xml:lang="ru">Изменить настройки Sima</description>
+    <message>Authentication is required to change your Sima settings</message>
+    <message xml:lang="tr">Sima ayarlarını değiştirmek için kimlik doğrulaması gerekiyor</message>
+    <message xml:lang="de">Zum Ändern der Sima-Einstellungen ist eine Anmeldung nötig</message>
+    <message xml:lang="ru">Для изменения настроек Sima нужна аутентификация</message>
     <defaults>
       <allow_any>no</allow_any>
       <allow_inactive>no</allow_inactive>

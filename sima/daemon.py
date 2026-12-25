@@ -7,6 +7,7 @@ Protocol (one request per connection, UTF-8 lines, root peers only):
     ENROLL <user> <label> <force 0|1> [ui]  also sends EVT <json> when ui is given
     TEST <user>, LIST <user>,
     POSTURE <user> on <minutes> | off | now
+    AWAY <user> on <minutes> | off | now
     REMOVE <user> <label>, FORGET <user>, WIPE <user>, STATUS <user>
 """
 from __future__ import annotations
@@ -33,7 +34,7 @@ from . import config, engine, posture
 from .camera import Camera, CameraError
 from .messages import Messages
 from .status import Status
-from .store import USER_RE, Lockout, Store, StoreError, Template, load_key
+from .store import USER_RE, Lockout, Store, StoreError, Template, load_key, write_atomic
 
 log = logging.getLogger("simad")
 TOKEN_LIFETIME = 180.0
@@ -104,6 +105,8 @@ class Daemon:
         self._camera_wanted = 0  # requests waiting while the posture check looks
         self._posture_due: dict[str, float] = {}
         self._posture_bad: dict[str, int] = {}
+        self._away_due: dict[str, float] = {}
+        self._away_missing: dict[str, int] = {}
         self._lock = threading.RLock()  # guards store, lockout and tokens
         self._tokens: dict[str, tuple[str, float, np.ndarray | None]] = {}
 
@@ -283,6 +286,7 @@ class Daemon:
             now = time.time()
             p.enrolled += [Template(v, label, now, now) for v in e.vectors]
             self.store.save(p)
+        self.publish(user)
         if not ui:
             client.say(f"{label}: liveness {e.liveness:.2f}, light {e.light:.0f}/255")
         if e.liveness < self.cfg.liveness_threshold:
@@ -345,6 +349,7 @@ class Daemon:
             p.learned = [t for t in p.learned
                          if p.anchor_score(t.vector) >= self.cfg.learn_floor]
             self.store.save(p) if keep else self.store.delete(user)
+        self.publish(user)
         client.send("OK")
 
     def do_forget(self, client: Client, user: str) -> None:
@@ -359,6 +364,8 @@ class Daemon:
         with self._lock:
             self.store.delete(user)
             posture.path(self.cfg, user).unlink(missing_ok=True)
+            posture.away_path(self.cfg, user).unlink(missing_ok=True)
+        self.publish(user)
         client.send("OK")
 
     def do_status(self, client: Client, user: str) -> None:
@@ -369,7 +376,72 @@ class Daemon:
         client.say("face unlock " + ("ready" if not reason else self.text(reason)))
         client.send("OK")
 
-    # -- posture ----------------------------------------------------------
+    # -- helpers that look now and then ----------------------------------
+
+    def publish(self, user: str) -> None:
+        saved = posture.load(self.cfg, user)
+        try:
+            enrolled = len({t.label for t in self.store.load(user).enrolled})
+        except StoreError:
+            enrolled = 0
+        self.status.settings(user, enrolled=enrolled, posture=saved and saved.minutes,
+                             away=posture.load_away(self.cfg, user))
+
+    @staticmethod
+    def _minutes(text: str) -> float:
+        return min(120.0, max(1.0, float(text)))
+
+    def _somebody(self) -> str:
+        if not self._camera_lock.acquire(blocking=False):
+            return "unclear"
+        try:
+            with self.camera() as cam:
+                return posture.presence(cam.frames(), self.vision,
+                                        lambda: self._camera_wanted > 0)
+        except CameraError:
+            return "unclear"  # in a video call, for example
+        finally:
+            self._camera_lock.release()
+
+    def do_away(self, client: Client, user: str, action: str, minutes: str = "20") -> None:
+        path = posture.away_path(self.cfg, user)
+        if action == "on":
+            every = self._minutes(minutes)
+            write_atomic(path, str(every).encode())
+            self._away_due[user] = time.monotonic() + every * 60
+        elif action == "off":
+            path.unlink(missing_ok=True)
+        elif action == "now":
+            key = {"here": "away_here", "nobody": "away"}.get(self._somebody(), "away_unclear")
+            self.status.show(user, key, self.text(key))
+            client.say(self.text(key))
+        else:
+            return client.send("NO")
+        self.publish(user)
+        return client.send("OK")
+
+    def away_step(self, now: float, present: set[str]) -> None:
+        """Two empty looks, 20 seconds apart, then ask the extension to lock."""
+        for user in set(self._away_due) - present:
+            del self._away_due[user]  # locked or logged out: start over afterwards
+        for user in present:
+            minutes = posture.load_away(self.cfg, user)
+            if minutes is None:
+                self._away_due.pop(user, None)
+                continue
+            if now < self._away_due.setdefault(user, now + minutes * 60):
+                continue
+            self._away_due[user] = now + minutes * 60
+            if self._somebody() != "nobody":
+                self._away_missing[user] = 0
+                continue
+            self._away_missing[user] = self._away_missing.get(user, 0) + 1
+            if self._away_missing[user] < 2:
+                self._away_due[user] = now + 20
+                continue
+            self._away_missing[user] = 0
+            self.status.show(user, "away", self.text("away"))
+            log.info("nobody in front of the screen of user=%s", user)
 
     def _look(self, user: str) -> posture.Pose | None:
         """One short look. Gives way at once when a login needs the camera."""
@@ -393,6 +465,7 @@ class Daemon:
     def do_posture(self, client: Client, user: str, action: str, minutes: str = "5") -> None:
         if action == "off":
             posture.path(self.cfg, user).unlink(missing_ok=True)
+            self.publish(user)
             return client.send("OK")
         saved = posture.load(self.cfg, user)
         if action == "now" and saved is None:
@@ -412,10 +485,11 @@ class Daemon:
             self.status.show(user, "posture_unseen", self.text("posture_unseen"))
             return client.send("NO")
         if action == "on":
-            every = min(120.0, max(1.0, float(minutes)))
+            every = self._minutes(minutes)
             saved = posture.Settings(pose, every)
             posture.save(self.cfg, user, saved)
             self._posture_due[user] = time.monotonic() + every * 60
+            self.publish(user)
         key = posture.judge(pose, saved.upright, self.cfg) or "posture_good"
         self.status.show(user, key, self.text(key))
         u = saved.upright
@@ -450,15 +524,22 @@ class Daemon:
             self.status.show(user, key, self.text(key))
             log.info("posture reminder for user=%s: %s", user, key)
 
-    def _posture_loop(self) -> None:
+    def _helper_loop(self) -> None:
+        state = Path(self.cfg.state_dir)
+        for user in {p.stem for p in state.iterdir() if p.suffix in (".face", ".posture", ".away")}:
+            self.publish(user)
         while True:
             time.sleep(5)
             try:
                 # Ask logind only if somebody uses this at all.
-                if any(Path(self.cfg.state_dir).glob("*.posture")):
-                    self.posture_step(time.monotonic(), posture.present_users())
+                if not any(state.glob("*.posture")) and not any(state.glob("*.away")):
+                    continue
+                present = posture.present_users()
+                now = time.monotonic()
+                self.posture_step(now, {u for u, idle in present.items() if not idle})
+                self.away_step(now, set(present))
             except Exception:
-                log.exception("posture check failed")
+                log.exception("periodic check failed")
 
     # -- server -----------------------------------------------------------
 
@@ -483,7 +564,7 @@ class Daemon:
             os.umask(old)
             server.listen(8)
             notify("READY=1")
-            threading.Thread(target=self._posture_loop, daemon=True).start()
+            threading.Thread(target=self._helper_loop, daemon=True).start()
             while True:
                 conn, _ = server.accept()
                 slots.acquire()

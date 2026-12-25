@@ -1,0 +1,147 @@
+<p align="center"><img src="ui/io.github.canyorg.Sima.svg" width="96" alt=""></p>
+<h1 align="center">Sima - faceidforlinux</h1>
+<p align="center">Gesichtserkennung für Linux mit einer gewöhnlichen Webcam.</p>
+
+<div align="center">
+
+[English](README.md) · [Türkçe](README.tr.md) · **Deutsch** · [Русский](README.ru.md)
+
+</div>
+
+In die Kamera schauen, den Kopf in die angesagte Richtung drehen, und `sudo`, der Sperrbildschirm oder der Anmeldebildschirm öffnet sich. Dein Passwort funktioniert immer weiter. Sima läuft vollständig auf deinem Rechner.
+
+> **Status: Alpha.** Eine gewöhnliche Kamera erreicht nicht die Sicherheit von Infrarotsystemen wie Face ID oder Windows Hello. Sima soll bequemer sein als dein Passwort, nicht stärker. Lies vorher die Seite zur [Sicherheit](docs/SECURITY.md) (Englisch).
+
+## Bildschirmfotos
+
+| Einstellungen | Einrichtung | Zweiter Scan mit Brille |
+|:---:|:---:|:---:|
+| ![Einstellungen](docs/img/settings.de.png) | ![Einrichtung](docs/img/scan.de.png) | ![Zweiter Scan mit Brille](docs/img/glasses.de.png) |
+
+Das sagt die Anzeige oben am Bildschirm:
+
+![Das sagt die Anzeige oben am Bildschirm](docs/img/indicator.de.png)
+
+<sub>Das Gesicht im Bild der Einrichtung ist gezeichnet.</sub>
+
+## Funktionen
+
+- **Lernt dein verändertes Aussehen.** Machen neue Brille, Bart oder Frisur Sima unsicher, fragt es einmal nach dem Passwort. Stimmt es, merkt es sich dieses Aussehen.
+- **Verlangt eine zufällige Kopfdrehung.** Ein Foto, gedruckt oder auf dem Handy, kann das nicht. Bei falscher Richtung pausiert die Erkennung bis zur Passworteingabe.
+- **Geführte Einrichtung.** Stillhalten, dann den Kopf von rechts nach links drehen, während sich der Ring füllt. Ein zweiter Scan erfasst die Brille.
+- **Anzeige auf dem Bildschirm.** Ein kleines Gesicht oben auf dem GNOME-Desktop und dem Sperrbildschirm sagt, was zu tun ist. Auf Wunsch auch auf dem Anmeldebildschirm.
+- **Sperrt, wenn du weggehst (optional).** Alle 20 Minuten, oder so oft du willst, prüft Sima, ob jemand da ist. Wenn nicht, zählt es 10 Sekunden herunter und sperrt den Bildschirm. Eine Mausbewegung bricht ab.
+- **Erinnert ans gerade Sitzen (optional).** Es merkt sich deine aufrechte Haltung und meldet sich, wenn du zusammensackst, zu nah kommst oder den Kopf neigst.
+- **Privat.** Es werden keine Bilder gespeichert, und der Dienst hat keinen Netzwerkzugriff. Dein Gesicht liegt als verschlüsselte Zahlen vor. Den Schlüssel schützt das TPM, falls vorhanden.
+- **Erst das Passwort.** Nach einem Neustart, nach 72 Stunden und nach fünf Fehlversuchen.
+- **Vier Sprachen.** Deutsch, Englisch, Türkisch und Russisch, passend zur Systemsprache.
+
+## Voraussetzungen
+
+- Hauptziel ist Fedora. Debian und Ubuntu sollten ebenfalls funktionieren.
+- Python 3.12 oder neuer und systemd
+- Eine Webcam
+- GNOME 46 bis 50 für Fenster und Anzeige. Ohne GNOME funktioniert alles Übrige im Terminal.
+
+## Installation
+
+**1.** Installieren. Lädt etwa 200 MB und ändert nichts an der Anmeldung:
+
+```bash
+git clone https://github.com/canyorg/sima-faceidforlinux sima
+cd sima
+sudo ./install.sh
+```
+
+**2.** Einmal ab- und wieder anmelden, **Sima** im App-Menü öffnen (oder `sima-setup` starten) und das Gesicht einrichten. Ohne Desktop: `sudo sima enroll`. Danach die Werte prüfen:
+
+```bash
+sudo sima test
+```
+
+**3.** `match` sollte über 0,38 und `live` über 0,70 liegen. Lass in einem zweiten Terminal eine Root-Shell offen (`sudo -i`) und schalte es für `sudo` ein:
+
+```bash
+sudo sima pam enable sudo
+sudo -k; sudo ls
+sudo -k; sudo ls
+```
+
+**4.** Das erste `sudo` nach einem Neustart fragt nach dem Passwort, das nächste nach deinem Gesicht. Klappt das, auch für Sperr- und Anmeldebildschirm einschalten:
+
+```bash
+sudo sima pam enable gdm-password
+```
+
+**5.** Optional: Anzeige auch auf dem Anmeldebildschirm.
+
+```bash
+sudo sima login-indicator enable
+```
+
+## Automatisches Sperren und Haltungserinnerung
+
+Beides ist **aus**, bis du es einschaltest, im Sima-Fenster oder im Terminal:
+
+```bash
+sudo sima away on 20
+sudo sima posture on 5
+sudo sima away off
+sudo sima posture off
+```
+
+- Bei jeder Prüfung leuchtet die Kamera etwa zwei Sekunden. Nichts wird aufgezeichnet.
+- Der Bildschirm wird nicht gesperrt, wenn du in den letzten 30 Sekunden Maus oder Tastatur benutzt hast, wenn es dunkel ist oder ein anderes Programm die Kamera nutzt.
+- Das automatische Sperren braucht die GNOME-Anzeige. Lass auch die Bildschirmsperre von GNOME eingeschaltet.
+- Nach dem Verschieben der Kamera oder einem Stuhlwechsel `sima posture on` erneut ausführen. Das ist eine Erinnerung, kein medizinischer Rat.
+
+## Befehle
+
+| | |
+|---|---|
+| `sima-setup` | Das Sima-Fenster (ohne `sudo`) |
+| `sima enroll [NAME]` | Aussehen im Terminal aufnehmen, zum Beispiel `sudo sima enroll glasses` |
+| `sima test` | 15 Sekunden lang Werte für Übereinstimmung, Lebenderkennung und Licht |
+| `sima list` / `sima remove NAME` | Gespeichertes Aussehen anzeigen oder löschen |
+| `sima forget` / `sima wipe` | Automatisch Gelerntes / alle Gesichtsdaten löschen |
+| `sima doctor` | Installation prüfen und letzte Versuche zeigen |
+| `sima away on [MIN]` / `off` / `now` | Sperren, wenn niemand da ist, Standard 20 Minuten |
+| `sima posture on [MIN]` / `off` / `now` | Haltungserinnerung, Standard 5 Minuten |
+| `sima pam enable\|disable SERVICE` | Für `sudo`, `gdm-password`, `sddm` oder `lightdm` ein- oder ausschalten |
+| `sima indicator enable\|disable` / `sima login-indicator enable\|disable` | Anzeige auf Desktop und Sperrbildschirm / auf dem Anmeldebildschirm |
+
+Alle Befehle außer `sima-setup` brauchen `sudo`. Die Einstellungen stehen in `/etc/sima/config.toml`.
+
+## Problemlösung
+
+- **Ich werde nicht erkannt:** `sudo sima doctor` zeigt die letzten Versuche und den Grund. Am meisten hilft eine neue Aufnahme im aktuellen Licht: `sudo sima enroll abend`.
+- **Keine Anzeige:** Einmal ab- und anmelden, dann die Zeile `indicator` in `sudo sima doctor` ansehen.
+- **Der Anmeldebildschirm ist defekt:** Strg+Alt+F3 drücken, mit Passwort anmelden und nacheinander ausführen: `sudo sima login-indicator disable`, `sudo sima pam disable gdm-password`, `sudo reboot`.
+- **Chrome oder WLAN fragt nach einem Passwort:** Die Gesichtserkennung kann den GNOME-Schlüsselbund nicht öffnen. Eine Anmeldung mit Passwort schon.
+
+## Deinstallieren
+
+```bash
+sudo ./uninstall.sh
+```
+
+Entfernt alles, auch deine Gesichtsdaten.
+
+## Sicherheit
+
+Wie Angriffe abgewehrt werden, wovor Sima **nicht** schützt und die gemessenen Werte stehen in [docs/SECURITY.md](docs/SECURITY.md) (Englisch).
+
+## Lizenzen
+
+Der Code steht unter MIT. Die Modelle werden bei der Installation geladen und haben eigene Lizenzen:
+
+| | | |
+|---|---|---|
+| YuNet | Findet das Gesicht | MIT |
+| MiniFASNet | Erkennt Ausdrucke und Bildschirme | Apache-2.0 |
+| ArcFace R50 | Erkennt die Person (Standard) | InsightFace, **nur nichtkommerzielle Forschung** |
+| SFace (`./install.sh --sface`) | Erkennt die Person | Apache-2.0 |
+
+---
+
+<sub>Sima ist ein unabhängiges Projekt, nicht mit Apple verbunden und nicht von Apple unterstützt. Face ID ist eine Marke von Apple Inc.</sub>

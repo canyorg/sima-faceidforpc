@@ -49,11 +49,17 @@ A complete but narrow success (face and head turn) also adds the current look, i
 
 When the face is refused, the daemon gives the PAM module a one-time token, kept in memory. Applications call the PAM *account* step only after authentication succeeded, so a token found there means the password was right. It is sent back once, within three minutes. Without it nothing is learned and no lockout is lifted.
 
-## The indicator and the setup window
+## Locking when you walk away
 
-The indicator reads a small status file that the daemon writes for each user, readable by that user only. It holds the text on screen and nothing measured, and the daemon never reads it back.
+This is a convenience on top of the normal screen lock, not a replacement. When the camera is covered, in use, or the room is dark, Sima does not lock. A face on a poster or a television in view counts as somebody. It checks only every few minutes, so lock the screen yourself when it matters.
 
-The setup window runs without privileges. Saving a face goes through `pkexec`, which asks for an administrator password, and only ever for the user who started it. The preview shown in it is not stored.
+The countdown and the locking happen in the GNOME extension. Locking is the only action it can take.
+
+## The indicator and the Sima window
+
+The indicator reads a small status file that the daemon writes for each user, readable by that user only. It holds the text on screen and nothing measured, and the daemon never reads it back. A second one tells the window which helpers are switched on.
+
+The Sima window runs without privileges. Saving a face or changing a setting goes through `pkexec`, which asks for an administrator password, and only ever for the user who started it. The preview shown in it is not stored.
 
 ## Reporting
 

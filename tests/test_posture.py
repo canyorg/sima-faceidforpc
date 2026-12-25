@@ -23,8 +23,9 @@ def test_judge(pose, want):
 
 def test_sessions():
     base = "Name=can\nRemote=no\nClass=user\nActive=yes\nIdleHint=no\nLockedHint="
-    assert posture.parse_sessions(base + "no\n\nName=gdm\nClass=greeter\nActive=no\n") == {"can"}
-    assert posture.parse_sessions(base + "yes\n") == set()
+    greeter = "Name=gdm\nClass=greeter\nActive=no\n"
+    assert posture.parse_sessions(base + "no\n\n" + greeter) == {"can": False}
+    assert posture.parse_sessions(base + "yes\n") == {}
 
 
 def test_reminder_needs_two_bad_looks(tmp_path, monkeypatch):
@@ -64,3 +65,62 @@ def test_look_ignores_other_people():
     assert posture.look(frames, V()) is not None
     assert posture.look(frames, V(), lambda *_: False) is None
     assert posture.look(frames, V(), stop=lambda: True) is None
+
+
+def test_away_needs_two_empty_looks(tmp_path, monkeypatch):
+    cfg = Config(state_dir=str(tmp_path), run_dir=str(tmp_path), language="en")
+    d = Daemon(cfg, None, b"k" * 32)
+    shown, looks = [], []
+    monkeypatch.setattr(d.status, "show", lambda user, key, text: shown.append(key))
+    monkeypatch.setattr(d, "_somebody", lambda: looks.append(1) or seen)
+    seen = "nobody"
+    d.away_step(0, {"can"})
+    d.away_step(9999, {"can"})
+    assert not looks  # off unless switched on
+    posture.away_path(cfg, "can").write_text("20")
+    d.away_step(0, {"can"})
+    d.away_step(1199, {"can"})
+    assert not looks
+    d.away_step(1201, {"can"})
+    assert len(looks) == 1 and not shown
+    d.away_step(1222, {"can"})
+    assert shown == ["away"]
+    d.away_step(1300, set())       # locked now
+    d.away_step(1400, {"can"})     # back again: a full interval first
+    d.away_step(2500, {"can"})
+    assert len(looks) == 2
+    seen = "unclear"               # dark room or a video call
+    d.away_step(2700, {"can"})
+    d.away_step(2721, {"can"})
+    assert shown == ["away"]
+
+
+def test_presence():
+    class V:
+        faces = []
+
+        def detect(self, image):
+            return self.faces
+
+    def film(level):
+        return [(i / 10, np.full((48, 64, 3), level, np.uint8)) for i in range(1, 40)]
+    v = V()
+    assert posture.presence(film(120), v) == "nobody"
+    assert posture.presence(film(5), v) == "unclear"
+    assert posture.presence(film(120), v, lambda: True) == "unclear"
+    v.faces = [1]
+    assert posture.presence(film(120), v) == "here"
+
+
+def test_every_message_in_every_language():
+    from sima.messages import _TEXT, LANGUAGES
+    for key, texts in _TEXT.items():
+        assert len(texts) == len(LANGUAGES) and all(texts), key
+
+
+def test_window_commands_are_limited():
+    from sima.cli import UI_COMMAND
+    for good in ("scan default", "scan glasses", "posture on 5", "away off", "away on 20"):
+        assert UI_COMMAND.fullmatch(good)
+    for bad in ("scan x", "wipe", "away on 20 x", "away now", "posture on -1", "away on 20\nWIPE"):
+        assert not UI_COMMAND.fullmatch(bad)

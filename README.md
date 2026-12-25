@@ -1,88 +1,147 @@
-# Sima
+<p align="center"><img src="ui/io.github.canyorg.Sima.svg" width="96" alt=""></p>
+<h1 align="center">Sima - faceidforlinux</h1>
+<p align="center">Face unlock for Linux with an ordinary webcam.</p>
 
-Face unlock for Linux (`sudo`, GDM login and lock screen) for ordinary webcams.
+<div align="center">
 
-[Türkçe](README.tr.md)
+**English** · [Türkçe](README.tr.md) · [Deutsch](README.de.md) · [Русский](README.ru.md)
 
-- **Learns your changing looks.** New glasses, a beard or a haircut may cost you one password. If the camera saw a live face that was probably you and the password was right, Sima remembers that look.
-- **Guided setup.** Hold still, then turn your head from right to left while a ring fills up. A second scan covers glasses.
-- **On-screen indicator.** A small pill at the top of the GNOME desktop and lock screen says what to do: hold still, turn left, take off your glasses.
-- **Posture reminder (optional).** `sima posture on` saves how you sit when upright, then looks for a moment every few minutes and tells you when you slump, lean in or tilt.
-- **Asks for a random head turn.** A photo, printed or on a phone, cannot turn its nose relative to its eyes. Turning the wrong way pauses face unlock until the next password.
-- **Password first after a reboot**, after 72 hours and after five failures.
-- **Separate daemon.** The camera, models and face data stay in one sandboxed service. The PAM module is a small C client, and only root can talk to the service.
-- **No photos stored.** Only face vectors are kept, encrypted with AES-256-GCM. The key is sealed by your TPM if you have one.
-- **Offline.** The service has no network access. Models are downloaded once, at install, and checked against pinned SHA-256 hashes.
+</div>
 
-> **Status: alpha.** Tested with recorded video and a real PAM stack, not yet on a wide range of cameras.
-> An ordinary camera cannot match infrared systems such as Face ID or Windows Hello. Sima is meant to be
-> convenient, not stronger than your password. Read [docs/SECURITY.md](docs/SECURITY.md) first.
+Look at the camera, turn your head the way it says, and `sudo`, the lock screen or the login screen opens. Your password always keeps working. Sima runs entirely on your computer.
 
-![Indicator states: looking, turn left, turn right, recognized, slumped, sitting up, not recognized](docs/indicator.png)
+> **Status: alpha.** An ordinary camera cannot match infrared systems such as Face ID or Windows Hello. Sima is meant to be more convenient than your password, not stronger. Read [Security](docs/SECURITY.md) before you rely on it.
 
-## Install
+## Screenshots
 
-Fedora is the main target. Debian and Ubuntu should work too. You need Python 3.12 or newer.
+| Settings | Setup | Second scan with glasses |
+|:---:|:---:|:---:|
+| ![Settings](docs/img/settings.en.png) | ![Setup](docs/img/scan.en.png) | ![Second scan with glasses](docs/img/glasses.en.png) |
+
+What the indicator at the top of the screen says:
+
+![What the indicator at the top of the screen says](docs/img/indicator.en.png)
+
+<sub>The face in the setup picture is a drawing.</sub>
+
+## Features
+
+- **Learns your changing looks.** If new glasses, a beard or a haircut make it unsure, it asks for your password once. When the password is right, it remembers that look.
+- **Asks for a random head turn.** A photo, printed or on a phone, cannot do that. Turning the wrong way pauses face unlock until you use your password.
+- **Guided setup.** Hold still, then turn your head from right to left while the ring fills up. A second scan covers glasses.
+- **On-screen indicator.** A small face at the top of the GNOME desktop and lock screen tells you what to do. It can be added to the login screen.
+- **Locks when you walk away (optional).** Every 20 minutes, or as often as you like, Sima checks whether anyone is there. If not, it counts down 10 seconds and locks the screen. Moving the mouse stops it.
+- **Reminds you to sit up straight (optional).** It remembers how you sit when upright and tells you when you slump, lean in or tilt your head.
+- **Private.** No pictures are stored and the service has no network access. Your face is saved as encrypted numbers, with the key sealed by the TPM if there is one.
+- **Password first.** After a restart, after 72 hours and after five failures.
+- **Four languages.** English, Turkish, German and Russian, chosen from your system language.
+
+## Requirements
+
+- Fedora is the main target. Debian and Ubuntu should work too.
+- Python 3.12 or newer and systemd
+- A webcam
+- GNOME 46 to 50 for the window and the indicator. Without GNOME, everything else works in the terminal.
+
+## Installation
+
+**1.** Install. This downloads about 200 MB and does not change your login:
 
 ```bash
-git clone https://github.com/canyorg/sima && cd sima
+git clone https://github.com/canyorg/sima-faceidforlinux sima
+cd sima
 sudo ./install.sh
-sima-setup          # without a desktop: sudo sima enroll
+```
+
+**2.** Log out and in once, open **Sima** from the app menu (or run `sima-setup`) and set up your face. Without a desktop use `sudo sima enroll`. Then check the values:
+
+```bash
 sudo sima test
 ```
 
-Log out and in once to see the indicator (GNOME 46 to 50).
-
-The installer never changes your login. Turn it on yourself, `sudo` first, with a root shell open in a second terminal:
+**3.** `match` should be above 0.38 and `live` above 0.70. Keep a root shell open in a second terminal (`sudo -i`) and turn it on for `sudo`:
 
 ```bash
 sudo sima pam enable sudo
+sudo -k; sudo ls
+sudo -k; sudo ls
+```
+
+**4.** The first `sudo` after a restart asks for the password, the next one for your face. If that works, turn it on for the lock and login screens:
+
+```bash
 sudo sima pam enable gdm-password
 ```
 
-Any active Howdy lines in those files are switched off, because Howdy would let people skip Sima's checks. `sima pam disable` restores the file.
+**5.** Optional: show the indicator on the login screen too.
+
+```bash
+sudo sima login-indicator enable
+```
+
+## Automatic locking and posture reminder
+
+Both are **off** until you switch them on, in the Sima window or in the terminal:
+
+```bash
+sudo sima away on 20
+sudo sima posture on 5
+sudo sima away off
+sudo sima posture off
+```
+
+- The camera light goes on for about two seconds at each check. Nothing is recorded.
+- The screen is not locked if you used the mouse or keyboard in the last 30 seconds, if the room is dark, or if another program is using the camera.
+- Automatic locking needs the GNOME indicator. Keep GNOME's own screen lock switched on as well.
+- Run `sima posture on` again after moving the camera or changing your chair. It is a nudge, not medical advice.
 
 ## Commands
 
-| Command | What it does |
+| | |
 |---|---|
-| `sima-setup` | Guided setup window (run without `sudo`) |
-| `sima enroll [label]` | The same in the terminal, for example `sima enroll glasses` |
+| `sima-setup` | The Sima window (without `sudo`) |
+| `sima enroll [NAME]` | Record a look in the terminal, for example `sudo sima enroll glasses` |
 | `sima test` | Live match, liveness and light values for 15 seconds |
-| `sima list` / `remove LABEL` | Show or delete recorded looks |
-| `sima forget` | Delete everything learned automatically |
-| `sima wipe` | Delete all of a user's face data |
-| `sima status` / `doctor` | Is it ready / is the installation healthy |
-| `sima posture on [MINUTES]` / `off` / `now` | Posture reminder, every 5 minutes unless told otherwise |
-| `sima indicator enable\|disable` | The indicator on the desktop and lock screen |
-| `sima pam enable\|disable SERVICE` | `sudo`, `gdm-password`, `sddm`, `lightdm` |
+| `sima list` / `sima remove NAME` | Show or delete saved looks |
+| `sima forget` / `sima wipe` | Delete what was learned automatically / all face data |
+| `sima doctor` | Check the installation and show the latest attempts |
+| `sima away on [MIN]` / `off` / `now` | Lock when nobody is there, default 20 minutes |
+| `sima posture on [MIN]` / `off` / `now` | Posture reminder, default 5 minutes |
+| `sima pam enable\|disable SERVICE` | Turn face unlock on or off for `sudo`, `gdm-password`, `sddm` or `lightdm` |
+| `sima indicator enable\|disable` / `sima login-indicator enable\|disable` | Indicator on the desktop and lock screen / on the login screen |
 
-Settings are in `/etc/sima/config.toml`. Logs: `journalctl -u sima`.
+All commands except `sima-setup` need `sudo`. Settings are in `/etc/sima/config.toml`.
 
-## Good to know
+## Troubleshooting
 
-- The indicator on the GDM login screen is separate: `sudo sima login-indicator enable`. After a boot the login screen still asks for the password first.
-- Face login does not unlock the GNOME keyring, because there is no password to unlock it with. The password after each boot takes care of that.
-- KDE's lock screen does not run as root and is not supported.
-- Face unlock is refused in SSH and other remote sessions.
-- The posture reminder switches the camera on for about two seconds each time. It pauses while the screen is locked, while you are idle and while another program uses the camera. Run `sima posture on` again after moving the camera. It is a nudge, not medical advice.
+- **It does not recognize me:** `sudo sima doctor` shows the latest attempts and why they failed. Recording yourself again in the current light helps most: `sudo sima enroll evening`.
+- **No indicator:** Log out and in once, then look at the indicator line in `sudo sima doctor`.
+- **The login screen is broken:** Press Ctrl+Alt+F3, log in with your password and run `sudo sima login-indicator disable`, `sudo sima pam disable gdm-password` and `sudo reboot`.
+- **Chrome or Wi-Fi asks for a password:** Face unlock cannot open the GNOME keyring. Logging in with the password once does.
+
+## Uninstall
+
+```bash
+sudo ./uninstall.sh
+```
+
+Removes everything, including your face data.
+
+## Security
+
+How attacks are handled, what Sima does **not** protect against and the measured numbers are in [docs/SECURITY.md](docs/SECURITY.md) (English).
 
 ## Licenses
 
-Sima's code is MIT. Model weights are downloaded, not included, and have their own licenses:
+The code is MIT. The models are downloaded during installation and have their own licenses:
 
-| Model | Use | License |
+| | | |
 |---|---|---|
-| YuNet | Face detection | MIT |
-| MiniFASNet V2, V1SE | Print and screen detection | Apache-2.0 |
-| ArcFace R50 (default) | Recognition | InsightFace, **non-commercial research only** |
-| SFace (`./install.sh --sface`) | Recognition | Apache-2.0 |
+| YuNet | Finds the face | MIT |
+| MiniFASNet | Detects prints and screens | Apache-2.0 |
+| ArcFace R50 | Recognizes the face (default) | InsightFace, **non-commercial research only** |
+| SFace (`./install.sh --sface`) | Recognizes the face | Apache-2.0 |
 
-## Development
+---
 
-```bash
-make test
-sudo python3 tests/e2e_video.py MODEL_DIR VIDEO_DIR
-```
-
-Similar projects: [Howdy](https://github.com/boltgolt/howdy), [Gaze](https://github.com/GunduLabs/gaze), [Biopass](https://github.com/TickLabVN/biopass).
+<sub>Sima is an independent project. It is not affiliated with or endorsed by Apple. Face ID is a trademark of Apple Inc.</sub>

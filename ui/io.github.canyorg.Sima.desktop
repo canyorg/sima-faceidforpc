@@ -1,11 +1,10 @@
 [Desktop Entry]
 Type=Application
-Name=Sima Face Unlock
-Name[tr]=Sima Yüz Tanıma
-Name[de]=Sima Gesichtserkennung
-Comment=Set up face unlock
-Comment[tr]=Yüz tanımayı ayarla
-Comment[de]=Gesichtserkennung einrichten
+Name=Sima
+Comment=Face unlock, lock on leaving and posture reminder
+Comment[tr]=Yüzle açma, uzaklaşınca kilitleme ve duruş uyarısı
+Comment[de]=Entsperren per Gesicht, Sperren beim Weggehen, Haltungserinnerung
+Comment[ru]=Вход по лицу, блокировка при уходе и напоминание об осанке
 Exec=/usr/local/bin/sima-setup
 Icon=io.github.canyorg.Sima
 Categories=GNOME;GTK;Settings;
