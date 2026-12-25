@@ -15,7 +15,7 @@ jobs:
       matrix:
         image: ["ubuntu:24.04", "ubuntu:26.04", "ubuntu:26.10", "debian:13", "fedora:43", "fedora:44"]
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
       - name: Build a machine with systemd and GNOME
         run: |
           if [[ ${{ matrix.image }} == fedora* ]]; then
@@ -31,7 +31,7 @@ jobs:
           # Real machines share mounts between services; Docker does not by default.
           docker exec machine mount --make-rshared /
           docker exec machine bash -c 'cp -r /src /root/sima && /root/sima/tests/distro.sh /src/out'
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
         if: always()
         with:
           name: ${{ strategy.job-index }}

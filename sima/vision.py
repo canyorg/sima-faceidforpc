@@ -140,6 +140,13 @@ class Vision(Detector):
         self._fas = [(_session(_load(d, n), threads), s)
                      for n, s in (("fas_v2", 2.7), ("fas_v1se", 4.0))]
 
+    def warm_up(self) -> None:
+        """Run every model once, so that a broken setup shows at start and not at a login."""
+        blank = np.full((480, 640, 3), 128, np.uint8)
+        self.detect(blank)
+        self.embed(blank[:112, :112])
+        self.liveness(blank, Face((200, 100, 200, 240), _TEMPLATE, 1.0))
+
     def embed(self, crop: np.ndarray) -> np.ndarray:
         rgb = cv2.cvtColor(normalize_light(crop), cv2.COLOR_BGR2RGB).astype(np.float32)
         if self.recognizer != "sface":  # SFace normalises inside its graph

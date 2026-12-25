@@ -2,12 +2,13 @@
 
 Protocol (one request per connection, UTF-8 lines, root peers only):
 
-    AUTH <user>            -> MSG <text>* then OK | NO <token>
+    AUTH <user> <service>  -> MSG <text>* then OK | NO <token>
     CONFIRM <user> <token> -> OK | NO       password was correct, sent by pam_sima
     ENROLL <user> <label> <force 0|1> [ui]  also sends EVT <json> when ui is given
     TEST <user>, LIST <user>,
     POSTURE <user> on <minutes> | off | now
     AWAY <user> on <minutes> | off | now
+    CAMERA <user> trust | show
     REMOVE <user> <label>, FORGET <user>, WIPE <user>, STATUS <user>
 """
 from __future__ import annotations
@@ -16,6 +17,7 @@ import base64
 import json
 import logging
 import os
+import pwd
 import re
 import secrets
 import select
@@ -25,20 +27,26 @@ import struct
 import sys
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
 import numpy as np
 
 from . import config, engine, posture
-from .camera import Camera, CameraError
+from .camera import Camera, CameraChanged, CameraError
+from .camera import select as select_camera
 from .files import USER_RE, write_atomic
 from .messages import Messages
+from .presence import SCREENS, at_the_console
 from .status import Status
-from .store import Lockout, Store, StoreError, Template, load_key
+from .store import Lockout, Profile, Store, StoreError, Template, load_key
 
 log = logging.getLogger("simad")
 TOKEN_LIFETIME = 180.0
+SERVICE_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
+COMMANDS = ("auth", "confirm", "enroll", "test", "list", "remove", "forget", "wipe", "status",
+            "posture", "away", "camera")
 LABEL_RE = re.compile(r"[\w.-]{1,32}")
 
 
@@ -48,27 +56,6 @@ def notify(state: str) -> None:
         with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM) as s:
             s.connect("\0" + address[1:] if address[0] == "@" else address)
             s.send(state.encode())
-
-
-def is_remote(pid: int) -> bool:
-    """Whether the process belongs to a remote (SSH, RDP) login session.
-
-    Asks the kernel and logind instead of trusting SSH_* environment variables,
-    which the caller controls.
-    """
-    try:
-        session = Path(f"/proc/{pid}/sessionid").read_text().strip()
-        return "REMOTE=1" in Path(f"/run/systemd/sessions/{session}").read_text().split()
-    except OSError:
-        return False
-
-
-def from_gdm(pid: int) -> bool:
-    """Whether GDM is asking. Only decides where the indicator is shown."""
-    try:
-        return Path(f"/proc/{pid}/comm").read_text().startswith("gdm-session")
-    except OSError:
-        return False
 
 
 class Client:
@@ -101,7 +88,8 @@ class Daemon:
                                cfg.password_max_age_hours)
         self.text = Messages(cfg.language)
         self.status = Status(cfg.run_dir)
-        self.camera = camera or (lambda: Camera(cfg.camera, cfg.width, cfg.height))
+        self.camera = camera or (
+            lambda expected=None: Camera(cfg.camera, cfg.width, cfg.height, expected))
         self._camera_lock = threading.Lock()
         self._camera_wanted = 0  # requests waiting while the posture check looks
         self._posture_due: dict[str, float] = {}
@@ -120,9 +108,10 @@ class Daemon:
         parts = client.conn.makefile("r", encoding="utf-8").readline(512).split()
         if len(parts) < 2 or not USER_RE.fullmatch(parts[1]):
             return client.send("NO")
-        handler = getattr(self, "do_" + parts[0].lower(), None)
-        if handler is None:
+        command = parts[0].lower()
+        if command not in COMMANDS:
             return client.send("NO")
+        handler = getattr(self, "do_" + command)
         try:
             handler(client, *parts[1:])
         except TypeError:
@@ -133,7 +122,8 @@ class Daemon:
             client.say(str(e))
             client.send("NO")
 
-    def _frames(self, client: Client):
+    def _frames(self, client: Client, expected: str | None = None,
+                used: Callable[[str], None] = lambda _identity: None):
         """Camera frames that stop as soon as the client hangs up."""
         self._camera_wanted += 1
         try:
@@ -142,7 +132,8 @@ class Daemon:
         finally:
             self._camera_wanted -= 1
         try:
-            with self.camera() as cam:
+            with self.camera(expected) as cam:
+                used(cam.identity)
                 for item in cam.frames():
                     if client.gone():
                         raise engine.Cancelled
@@ -150,47 +141,71 @@ class Daemon:
         finally:
             self._camera_lock.release()
 
-    def do_auth(self, client: Client, user: str) -> None:
+    def do_auth(self, client: Client, user: str, service: str) -> None:
+        if not SERVICE_RE.fullmatch(service):
+            return client.send("NO")
         with self._lock:
             profile = self.store.load(user)
             blocked = self.lockout.reason(user)
-        if not profile.enrolled or is_remote(client.pid):
+        if not profile.enrolled:
             return client.send("NO")
-        login = from_gdm(client.pid)
+        if not at_the_console(service, pwd.getpwnam(user).pw_uid, client.pid):
+            log.info("auth user=%s service=%s refused: not at the console", user, service)
+            return client.send("NO")
+        login = service.startswith(SCREENS)
+        challenged = False
 
         def tell(key: str) -> None:
-            self.status.show(user, key, self.text(key), login)
+            nonlocal challenged
+            if key in ("left", "right") and not challenged:
+                challenged = True
+                with self._lock:
+                    self.lockout.challenged(user)
+            # Say who is asking, so that an unexpected request stands out.
+            text = self.text(key) if login else f"{service}: {self.text(key)}"
+            self.status.show(user, key, text, login)
             client.say(self.text(key))
 
+        # Profiles from before cameras were tied to them need the password once.
+        blocked = blocked or (None if profile.camera else "password_due")
         if blocked:
             tell(blocked)
             return client.send("NO " + self._issue(user, None))
 
-        tell("look")
-        frames = self._frames(client)
+        frames = self._frames(client, profile.camera)
+        gone = False
         try:
+            tell("look")
             r = engine.authenticate(frames, self.vision, profile, self.cfg, tell)
+        except CameraChanged:
+            r = engine.Result(False, "camera_changed")
         except CameraError as e:
             log.warning("%s", e)
             r = engine.Result(False, "camera")
         except (engine.Cancelled, OSError):
-            self.status.show(user, "cancelled", "", login)
-            return None
+            r, gone = engine.Result(False, "cancelled"), True
+        except Exception:
+            log.exception("face unlock failed")
+            r = engine.Result(False, "camera")
         finally:
             frames.close()
-        log.info("auth user=%s result=%s score=%.3f liveness=%.3f",
-                 user, r.reason, r.score, r.liveness)
+        if challenged and not r.ok:
+            # Hanging up or unplugging the camera must not buy another direction.
+            r.counts = r.lock = True
+        log.info("auth user=%s service=%s result=%s score=%.3f liveness=%.3f",
+                 user, service, r.reason, r.score, r.liveness)
         with self._lock:
             # Another request may have locked the account while this one ran.
             if r.ok and not self.lockout.reason(user):
                 self.lockout.succeeded(user)
                 if r.template is not None and r.template.label == "learned":
                     self._touch(user, r.template)
-                self._follow(user, r)
                 self.status.show(user, "ok", self.text("ok"), login)
                 return client.send("OK")
             if r.counts:
                 self.lockout.failed(user, r.lock)
+        if gone:
+            return self.status.show(user, "cancelled", "", login)
         tell("locked" if r.ok else r.reason)
         client.send("NO " + self._issue(user, r.candidate if self.cfg.learn else None))
 
@@ -200,20 +215,6 @@ class Daemon:
             if np.array_equal(t.vector, used.vector):
                 t.used = time.time()
                 self.store.save(profile)
-
-    def _follow(self, user: str, r: engine.Result) -> None:
-        """Keep up with gradual change after a complete but narrow success.
-
-        Stricter than learning with the password: the look must reach the unlock
-        threshold against the enrolled templates themselves.
-        """
-        weak = r.score < self.cfg.match_threshold + 0.15
-        if not (self.cfg.learn and weak and self.cfg.challenge_steps and r.vector is not None):
-            return
-        profile = self.store.load(user)
-        if profile.learn(r.vector, self.cfg.match_threshold, self.cfg.max_learned):
-            self.store.save(profile)
-            log.info("followed a gradual change for user=%s", user)
 
     def _issue(self, user: str, candidate: np.ndarray | None) -> str:
         now = time.monotonic()
@@ -231,11 +232,33 @@ class Daemon:
             if owner != user or expires < time.monotonic():
                 return client.send("NO")
             self.lockout.password_ok(user)
+            profile = self.store.load(user)
+            if profile.enrolled and not profile.camera:
+                self._trust_camera(profile)
             if candidate is not None:
-                profile = self.store.load(user)
                 if profile.learn(candidate, self.cfg.learn_floor, self.cfg.max_learned):
                     self.store.save(profile)
                     log.info("learned a new look for user=%s", user)
+        client.send("OK")
+
+    def _trust_camera(self, profile: Profile) -> bool:
+        try:
+            profile.camera = select_camera(self.cfg.camera, None)[1]
+        except CameraError:
+            return False
+        self.store.save(profile)
+        log.info("user=%s now uses camera %s", profile.user, profile.camera)
+        return True
+
+    def do_camera(self, client: Client, user: str, action: str) -> None:
+        with self._lock:
+            profile = self.store.load(user)
+            if not profile.enrolled or action not in ("trust", "show"):
+                return client.send("NO")
+            if action == "trust" and not self._trust_camera(profile):
+                client.say("No camera found")
+                return client.send("NO")
+        client.say(profile.camera or "No camera is tied to this profile yet")
         client.send("OK")
 
     @staticmethod
@@ -257,7 +280,14 @@ class Daemon:
         if not LABEL_RE.fullmatch(label) or label == "learned":
             client.say("Labels use letters, digits, '.', '_' or '-'; 'learned' is reserved")
             return client.send("NO")
-        frames = self._frames(client)
+        with self._lock:
+            expected = self.store.load(user).camera
+        identity = ""
+
+        def used(camera: str) -> None:
+            nonlocal identity
+            identity = camera
+        frames = self._frames(client, expected, used)
         source = self._preview(frames, client) if ui else frames
 
         def progress(done: list[float]) -> None:
@@ -266,6 +296,10 @@ class Daemon:
 
         try:
             e = engine.enroll(source, self.vision, lambda key: client.say(self.text(key)), progress)
+        except CameraChanged:
+            client.say(self.text("camera_changed"))
+            client.say("sudo sima camera trust")
+            return client.send("NO")
         except CameraError as err:
             client.say(str(err))
             return client.send("NO")
@@ -286,6 +320,7 @@ class Daemon:
             p.enrolled = [t for t in p.enrolled if t.label != label]
             now = time.time()
             p.enrolled += [Template(v, label, now, now) for v in e.vectors]
+            p.camera = p.camera or identity
             self.store.save(p)
         self.publish(user)
         if not ui:
@@ -374,6 +409,13 @@ class Daemon:
             p, reason = self.store.load(user), self.lockout.reason(user)
         client.say(f"recognizer {self.cfg.recognizer}, {len(p.enrolled)} enrolled and "
                    f"{len(p.learned)} learned templates")
+        try:
+            camera = select_camera(self.cfg.camera, p.camera)[1]
+            client.say(f"camera {camera}" + ("" if p.camera else " (used after the next password)"))
+        except CameraChanged:
+            client.say(f"camera missing: {p.camera}. For a new one: sudo sima camera trust")
+        except CameraError as e:
+            client.say(str(e))
         client.say("face unlock " + ("ready" if not reason else self.text(reason)))
         client.send("OK")
 
@@ -392,11 +434,13 @@ class Daemon:
     def _minutes(text: str) -> float:
         return min(120.0, max(1.0, float(text)))
 
-    def _somebody(self) -> str:
+    def _somebody(self, user: str) -> str:
+        with self._lock:
+            expected = self.store.load(user).camera
         if not self._camera_lock.acquire(blocking=False):
             return "unclear"
         try:
-            with self.camera() as cam:
+            with self.camera(expected) as cam:
                 return posture.presence(cam.frames(), self.vision,
                                         lambda: self._camera_wanted > 0)
         except CameraError:
@@ -413,7 +457,7 @@ class Daemon:
         elif action == "off":
             path.unlink(missing_ok=True)
         elif action == "now":
-            key = {"here": "away_here", "nobody": "away"}.get(self._somebody(), "away_unclear")
+            key = {"here": "away_here", "nobody": "away"}.get(self._somebody(user), "away_unclear")
             self.status.show(user, key, self.text(key))
             client.say(self.text(key))
         else:
@@ -433,7 +477,7 @@ class Daemon:
             if now < self._away_due.setdefault(user, now + minutes * 60):
                 continue
             self._away_due[user] = now + minutes * 60
-            if self._somebody() != "nobody":
+            if self._somebody(user) != "nobody":
                 self._away_missing[user] = 0
                 continue
             self._away_missing[user] = self._away_missing.get(user, 0) + 1
@@ -457,7 +501,7 @@ class Daemon:
                     return True
                 v = self.vision.embed(engine.align(image, face.landmarks))
                 return profile.match(v)[0] >= self.cfg.learn_floor
-            with self.camera() as cam:
+            with self.camera(profile.camera) as cam:
                 return posture.look(cam.frames(), self.vision, is_user,
                                     lambda: self._camera_wanted > 0)
         finally:
@@ -577,7 +621,9 @@ def main() -> None:
     signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
     from .vision import Vision
     cfg = config.load()
-    Daemon(cfg, Vision(cfg.model_dir, cfg.recognizer, cfg.threads), load_key()).run()
+    vision = Vision(cfg.model_dir, cfg.recognizer, cfg.threads)
+    vision.warm_up()
+    Daemon(cfg, vision, load_key()).run()
 
 
 if __name__ == "__main__":

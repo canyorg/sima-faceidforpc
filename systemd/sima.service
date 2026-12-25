@@ -37,6 +37,15 @@ RestrictRealtime=yes
 RestrictSUIDSGID=yes
 LockPersonality=yes
 SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources
+SystemCallFilter=@chown
+SystemCallErrorNumber=EPERM
+MemoryDenyWriteExecute=yes
+KeyringMode=private
+IPAddressDeny=any
+TasksMax=128
+MemoryMax=2G
 UMask=0077
 LimitCORE=0
 

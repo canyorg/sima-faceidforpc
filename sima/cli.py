@@ -6,6 +6,7 @@ import ast
 import os
 import pwd
 import re
+import signal
 import socket
 import subprocess
 import sys
@@ -36,6 +37,8 @@ def request(line: str, live: bool = False) -> bool:
 UI_COMMAND = re.compile(r"scan (?P<label>default|glasses)"
                         r"|(?P<what>posture|away) (?P<value>off|on \d{1,3})")
 
+UI_IDLE = 300  # seconds until the window has to ask for the password again
+
 
 def ui_helper() -> None:
     """Root side of the Sima window, started through pkexec.
@@ -45,10 +48,13 @@ def ui_helper() -> None:
     """
     user = pwd.getpwuid(int(os.environ["PKEXEC_UID"])).pw_name
     print("READY", flush=True)
+    signal.alarm(UI_IDLE)
     for command in sys.stdin:
+        signal.alarm(0)
         m = UI_COMMAND.fullmatch(command.strip())
         if not m:
             print("NO", flush=True)
+            signal.alarm(UI_IDLE)
             continue
         if m["label"]:
             line = f"ENROLL {user} {m['label']} 0 ui"
@@ -59,6 +65,7 @@ def ui_helper() -> None:
                 s.connect(str(config.load().socket_path))
             except OSError as e:
                 print(f"MSG {e.strerror}\nNO", flush=True)
+                signal.alarm(UI_IDLE)
                 continue
             s.sendall(line.encode() + b"\n")
             last = ""
@@ -69,6 +76,7 @@ def ui_helper() -> None:
                 os._exit(0)
             if last.strip() not in ("OK", "NO"):
                 print("NO", flush=True)
+        signal.alarm(UI_IDLE)
 
 
 EXTENSION = "sima@canyorg.github.io"
@@ -112,13 +120,18 @@ def set_login_indicator(enable: bool, dconf: Path = DCONF, stock: Path = STOCK_P
     keys.chmod(0o644)
 
 
+SAFE_PATH = "/usr/sbin:/usr/bin:/sbin:/bin"
+
+
 def as_user(user: str, *command: str) -> str:
     """Run a command inside the user's desktop session."""
     uid = pwd.getpwnam(user).pw_uid
     r = subprocess.run(
         ["runuser", "-u", user, "--", "env", f"XDG_RUNTIME_DIR=/run/user/{uid}",
          f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus", "LC_ALL=C", *command],
-        capture_output=True, text=True, timeout=10, cwd="/")
+        capture_output=True, text=True, timeout=10, cwd="/", env={"PATH": SAFE_PATH},
+        # Own session, no terminal: the user's side must not reach root's keyboard.
+        stdin=subprocess.DEVNULL, start_new_session=True)
     if r.returncode:
         raise OSError(r.stderr.strip() or f"{command[0]} failed")
     return r.stdout.strip()
@@ -163,9 +176,10 @@ def doctor(user: str) -> bool:
         check(False, f"configuration: {e}")
         return False
     check(cfg.socket_path.exists(), "daemon running", "journalctl -u sima -n 30")
-    from .camera import CameraError, find_camera
+    from .camera import CameraError, select
     try:
-        check(True, f"camera {find_camera(cfg.camera)}")
+        node, identity = select(cfg.camera, None)
+        check(True, f"camera /dev/{node} {identity}")
     except CameraError as e:
         check(False, str(e))
     for name in models.required(cfg.recognizer):
@@ -213,6 +227,9 @@ def main() -> None:
     c = sub.add_parser("pam", help="turn face unlock on or off for a service")
     c.add_argument("action", choices=("enable", "disable"))
     c.add_argument("service", nargs="+", choices=pamconf.ALLOWED)
+    i = sub.add_parser("camera", help="which camera face unlock accepts")
+    i.add_argument("action", choices=("show", "trust"),
+                   help="trust: use the current one from now on")
     i = sub.add_parser("posture", help="remind you to sit up straight")
     i.add_argument("action", choices=("on", "off", "now"))
     i.add_argument("minutes", nargs="?", type=float, default=5, help="1 to 120, default 5")
@@ -266,6 +283,8 @@ def main() -> None:
     line = f"{a.cmd.upper()} {a.user}"
     if a.cmd == "enroll":
         line += f" {a.label} {int(a.force)}"
+    elif a.cmd == "camera":
+        line += f" {a.action}"
     elif a.cmd in ("posture", "away"):
         line += f" {a.action}" + (f" {a.minutes}" if a.action == "on" else "")
     elif a.cmd == "remove":

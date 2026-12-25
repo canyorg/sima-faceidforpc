@@ -60,6 +60,7 @@ def film(shots, dt=0.05):
 
 def run(shots, side="left", profile=None, **cfg):
     profile = profile or Profile("u", "arcface", [Template(ME, "default", 0)])
+    cfg = {"challenge_steps": 1} | cfg
     said = []
     r = engine.authenticate(film(shots), FakeVision(), profile, Config(**cfg), said.append,
                             choose=lambda _: side)
@@ -67,11 +68,12 @@ def run(shots, side="left", profile=None, **cfg):
 
 
 STILL = [Shot()] * 4
+PAUSE = [Shot()] * 5  # nobody reacts at once
 LONG = [Shot()] * 200
 
 
 def test_right_turn_accepted():
-    r, said = run(STILL + [Shot(yaw=0.35)] * 3)
+    r, said = run(STILL + PAUSE + [Shot(yaw=0.35)] * 3)
     assert r.ok and said == ["left"]
 
 
@@ -116,14 +118,14 @@ def test_nobody_there_does_not_count():
 
 
 def test_two_step_challenge():
-    shots = STILL + [Shot(yaw=0.35)] * 3 + [Shot()] * 3 + [Shot(yaw=0.35)] * 3
+    shots = STILL + PAUSE + [Shot(yaw=0.35)] * 3 + [Shot()] * 3 + PAUSE + [Shot(yaw=0.35)] * 3
     r, said = run(shots, challenge_steps=2)
     assert r.ok and said == ["left", "center", "left"]
     assert not run(shots[:-3], challenge_steps=2)[0].ok
 
 
 def test_moving_head_is_not_used_as_neutral():
-    shots = [Shot(yaw=0.2), Shot(yaw=0.1), Shot(yaw=0.0)] + STILL + [Shot(yaw=0.35)] * 3
+    shots = [Shot(yaw=0.2), Shot(yaw=0.1), Shot(yaw=0.0)] + STILL + PAUSE + [Shot(yaw=0.35)] * 3
     assert run(shots)[0].ok
 
 
@@ -178,8 +180,24 @@ def test_enroll_hints_and_other_face():
 
 
 def test_glasses_hint_then_success():
-    shots = [Shot(who=similar(ME, 0.34))] * 60 + STILL + STILL + [Shot(yaw=0.35)] * 3
+    shots = [Shot(who=similar(ME, 0.34))] * 60 + STILL + STILL + PAUSE + [Shot(yaw=0.35)] * 3
     r, said = run(shots)
     assert r.ok and said == ["glasses_off", "left"]
     # A stranger gets no such help.
     assert run([Shot(who=OTHER)] * 200)[1] == []
+
+
+def test_turn_that_was_already_running_locks():
+    r, _ = run(STILL + [Shot(yaw=0.35)] * 3)
+    assert not r.ok and r.reason == "spoof" and r.lock
+
+
+def test_screen_noticed_during_the_turn():
+    r, _ = run(STILL + PAUSE + [Shot(yaw=0.35, live=0.2)] * 200)
+    assert not r.ok and r.lock
+
+
+@pytest.mark.parametrize("after", [LONG, [Shot(empty=True)] * 200, [Shot(yaw=-0.35)] * 9])
+def test_an_unanswered_direction_locks(after):
+    r, said = run(STILL + after)
+    assert said == ["left"] and not r.ok and r.counts and r.lock

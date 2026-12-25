@@ -273,6 +273,13 @@ _TEXT = {
         "Zu dunkel oder kein Bild, der Bildschirm würde nicht gesperrt",
         "Темно или нет изображения, экран не будет заблокирован",
     ),
+    "camera_changed": (
+        "This is not the camera your face was recorded with, use your password",
+        "Bu, yüzünün kaydedildiği kamera değil, şifreni gir",
+        "Das ist nicht die Kamera, mit der dein Gesicht aufgenommen wurde. Bitte "
+        "Passwort eingeben",
+        "Это не та камера, с которой записано ваше лицо. Введите пароль",
+    ),
 }
 
 

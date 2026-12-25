@@ -22,6 +22,7 @@ import numpy as np
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT))
 from sima.config import Config  # noqa: E402
+from sima import daemon as daemon_module
 from sima.daemon import Daemon  # noqa: E402
 from sima.vision import Vision  # noqa: E402
 
@@ -34,6 +35,8 @@ BOTH_SIDES = "both"
 class Actor:
     """Plays clips instead of a camera and may react to the daemon's prompts."""
 
+    identity = "usb:test"
+
     def __init__(self, videos):
         self.videos, self.cache, self.filter = videos, {}, None
         self.cast("female")
@@ -45,6 +48,8 @@ class Actor:
         if key.startswith("enroll_"):
             self.pose = {"enroll_left": MILD_LEFT, "enroll_right": MILD_RIGHT,
                          "enroll_again": BOTH_SIDES}.get(key, self.pose)
+        elif key == "center" and self.obeys:
+            self.pose = FRONT
         elif self.obeys and key in ("left", "right"):
             self.pose = LEFT if key == "left" else RIGHT
 
@@ -59,7 +64,7 @@ class Actor:
             self.cache[key] = [cap.read()[1] for _ in range(*span)]
         return self.cache[key]
 
-    def __call__(self):
+    def __call__(self, _expected=None):
         return self
 
     def __enter__(self):
@@ -84,6 +89,7 @@ def main():
     models, videos = sys.argv[1:3]
     tmp = Path(tempfile.mkdtemp())
     cfg = Config(model_dir=models, state_dir=str(tmp), run_dir=str(tmp), language="en")
+    daemon_module.at_the_console = lambda *_: True  # no logind here, see test_attacks.py
     actor = Actor(Path(videos))
     daemon = Daemon(cfg, Vision(models, cfg.recognizer), os.urandom(32), actor)
     text = daemon.text

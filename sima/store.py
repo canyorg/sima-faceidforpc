@@ -46,6 +46,7 @@ class Profile:
     model: str
     enrolled: list[Template] = field(default_factory=list)
     learned: list[Template] = field(default_factory=list)
+    camera: str | None = None  # the camera it was recorded with
 
     @staticmethod
     def _best(templates: list[Template], v: np.ndarray) -> tuple[float, Template | None]:
@@ -107,14 +108,15 @@ class Store:
         def unpack(items: list) -> list[Template]:
             return [Template(np.frombuffer(base64.b64decode(v), np.float32), label, added, used)
                     for v, label, added, used in items]
-        return Profile(user, self._model, unpack(data["enrolled"]), unpack(data["learned"]))
+        return Profile(user, self._model, unpack(data["enrolled"]),
+                       unpack(data["learned"]), data.get("camera"))
 
     def save(self, p: Profile) -> None:
         def pack(ts: list[Template]) -> list:
             return [[base64.b64encode(t.vector.astype(np.float32).tobytes()).decode(),
                      t.label, t.added, t.used] for t in ts]
-        plain = json.dumps({"model": p.model, "enrolled": pack(p.enrolled),
-                            "learned": pack(p.learned)}).encode()
+        plain = json.dumps({"model": p.model, "camera": p.camera,
+                            "enrolled": pack(p.enrolled), "learned": pack(p.learned)}).encode()
         nonce = os.urandom(12)
         write_atomic(self._path(p.user), MAGIC + nonce + self._aes.encrypt(
             nonce, plain, MAGIC + p.user.encode()))
@@ -138,6 +140,9 @@ class Lockout:
             self._state = json.loads(self._path.read_text())
         except (OSError, ValueError):
             self._state = {}
+        for s in self._state.values():
+            if s.get("challenged"):  # the service died before the answer
+                s["failures"] = max_failures
 
     @staticmethod
     def _now() -> float:
@@ -158,13 +163,21 @@ class Lockout:
             return "password_due" if self._after_boot else None
         return "password_due" if self._now() - s["password"] > self._max_age else None
 
+    def challenged(self, user: str) -> None:
+        """Noted on disk before a direction is shown, so that a crash cannot hide it."""
+        self._user(user)["challenged"] = True
+        self._save()
+
     def failed(self, user: str, lock: bool = False) -> None:
         s = self._user(user)
         s["failures"] = self._max if lock else s["failures"] + 1
+        s.pop("challenged", None)
         self._save()
 
     def succeeded(self, user: str) -> None:
-        self._user(user)["failures"] = 0
+        s = self._user(user)
+        s["failures"] = 0
+        s.pop("challenged", None)
         self._save()
 
     def password_ok(self, user: str) -> None:

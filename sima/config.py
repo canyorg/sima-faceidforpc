@@ -23,7 +23,7 @@ class Config:
     match_threshold: float = 0.0  # 0 = the recognizer's default
     learn_floor: float = 0.0      # 0 = the recognizer's default
     liveness_threshold: float = 0.70
-    challenge_steps: int = 1      # random head turns; 0 disables (not advised)
+    challenge_steps: int = 2      # random head turns, at least 1
     turn_threshold: float = 0.18
 
     max_failures: int = 5
@@ -60,8 +60,12 @@ class Config:
             raise ValueError("learn_floor is unsafely low or above match_threshold")
         if self.match_threshold < match - 0.03:
             raise ValueError("match_threshold is unsafely low for this recognizer")
-        if self.max_failures < 1 or not 0 <= self.challenge_steps <= 5:
-            raise ValueError("max_failures must be >= 1 and challenge_steps 0-5")
+        if self.max_failures < 1 or not 1 <= self.challenge_steps <= 5:
+            raise ValueError("max_failures must be >= 1 and challenge_steps 1-5")
+        if self.liveness_threshold < 0.5:
+            raise ValueError("liveness_threshold below 0.5 lets screens and prints pass")
+        if self.max_failures > 10:
+            raise ValueError("max_failures must be 10 or less")
         if min(self.posture_drop, self.posture_closer, self.posture_tilt) <= 0:
             raise ValueError("the posture limits must be positive")
         if self.turn_threshold < 0.15:

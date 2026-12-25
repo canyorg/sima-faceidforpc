@@ -18,12 +18,14 @@
 #define PAM_SM_ACCOUNT
 
 #include <errno.h>
+#include <limits.h>
 #include <poll.h>
 #include <security/pam_ext.h>
 #include <security/pam_modules.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <strings.h>
 #include <sys/socket.h>
 #include <sys/un.h>
 #include <syslog.h>
@@ -101,6 +103,36 @@ static int valid_user(const char *user) {
     return len > 0 && len <= 65 && strpbrk(user, " \t\r\n/") == NULL;
 }
 
+/* Requests that name another computer never use this computer's camera. */
+static int from_here(pam_handle_t *pamh) {
+    const void *item = NULL;
+    char name[HOST_NAME_MAX + 1] = "";
+    if (pam_get_item(pamh, PAM_RHOST, &item) != PAM_SUCCESS)
+        return 0;
+    const char *host = item;
+    if (!host || !*host || strcmp(host, "localhost") == 0)
+        return 1;
+    if (gethostname(name, sizeof name - 1) != 0)
+        return 0;
+    if (strcasecmp(host, name) == 0)
+        return 1;
+    name[strcspn(name, ".")] = '\0'; /* sudo reports the short name */
+    return name[0] && strcasecmp(host, name) == 0;
+}
+
+/* The service name comes from the program itself and cannot be chosen by its user. */
+static const char *service_name(pam_handle_t *pamh) {
+    const void *item = NULL;
+    if (pam_get_item(pamh, PAM_SERVICE, &item) != PAM_SUCCESS || !item)
+        return NULL;
+    const char *s = item;
+    size_t len = strlen(s);
+    if (len == 0 || len > 32 ||
+        strspn(s, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-") != len)
+        return NULL;
+    return s;
+}
+
 __attribute__((visibility("default"))) int pam_sm_authenticate(pam_handle_t *pamh, int flags, int argc, const char **argv) {
     const char *user = NULL;
     const void *pending = NULL;
@@ -111,14 +143,18 @@ __attribute__((visibility("default"))) int pam_sm_authenticate(pam_handle_t *pam
 
     if (pam_get_user(pamh, &user, NULL) != PAM_SUCCESS || !valid_user(user))
         return PAM_AUTHINFO_UNAVAIL;
+    const char *service = service_name(pamh);
+    if (!service || !from_here(pamh))
+        return PAM_AUTHINFO_UNAVAIL;
     /* sudo retries on the same handle after a typo. Do not scan again. */
-    if (pam_get_data(pamh, PENDING, &pending) == PAM_SUCCESS && pending)
+    if (pam_get_data(pamh, PENDING, &pending) == PAM_SUCCESS && pending &&
+        *(const char *)pending)
         return PAM_AUTHINFO_UNAVAIL;
 
     int fd = open_daemon();
     if (fd < 0)
         return PAM_AUTHINFO_UNAVAIL;
-    snprintf(line, sizeof line, "AUTH %s\n", user);
+    snprintf(line, sizeof line, "AUTH %s %s\n", user, service);
     long long deadline = now_ms() + DEADLINE_AUTH * 1000LL;
     if (send_line(fd, line) != 0)
         goto out;
@@ -162,7 +198,8 @@ __attribute__((visibility("default"))) int pam_sm_acct_mgmt(pam_handle_t *pamh, 
     (void)argc;
     (void)argv;
 
-    if (pam_get_data(pamh, PENDING, &token) != PAM_SUCCESS || !token)
+    if (pam_get_data(pamh, PENDING, &token) != PAM_SUCCESS || !token ||
+        !*(const char *)token)
         return PAM_IGNORE;
     if (pam_get_user(pamh, &user, NULL) == PAM_SUCCESS && valid_user(user)) {
         int fd = open_daemon();
@@ -173,6 +210,9 @@ __attribute__((visibility("default"))) int pam_sm_acct_mgmt(pam_handle_t *pamh, 
             close(fd);
         }
     }
-    pam_set_data(pamh, PENDING, NULL, NULL);
+    /* Used up. libpam does not take NULL here, so an empty token takes its place. */
+    char *none = calloc(1, 1);
+    if (none && pam_set_data(pamh, PENDING, none, free_token) != PAM_SUCCESS)
+        free(none);
     return PAM_IGNORE;
 }

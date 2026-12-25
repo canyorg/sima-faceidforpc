@@ -27,10 +27,17 @@ systemd-run --quiet --wait --pipe -p LoadCredentialEncrypted=sima.key:/etc/creds
 import numpy as np
 from sima.store import Profile, Store, Template, load_key
 v = np.zeros(512, np.float32); v[0] = 1
-Store("/var/lib/sima", load_key(), "arcface").save(Profile("demo", "arcface", [Template(v, "default", 1.0)]))'
+Store("/var/lib/sima", load_key(), "arcface").save(Profile("demo", "arcface", [Template(v, "default", 1.0)], camera="usb:test@1"))'
 sima -u demo list | grep -q default || fail "profile"
 
+step "How closed the service is"
+systemd-analyze security sima.service --no-pager | tail -1
+
 step "sudo through PAM"
+# Nobody sits at this machine, so say so to the service.
+session() { printf 'UID=%s\nREMOTE=%s\nACTIVE=1\nCLASS=user\n' "$(id -u demo)" "$2" > "/run/systemd/sessions/$1"; }
+mkdir -p /run/systemd/sessions
+session test1 0
 cp /etc/pam.d/sudo /tmp/sudo.before
 sima pam enable sudo
 cat /etc/pam.d/sudo
@@ -42,6 +49,14 @@ grep -q 'uid=0' /tmp/last || fail "right password refused"
 state | grep -q ready || fail "password not noticed"
 as_demo "sudo -k; printf 'pw12345\n' | sudo -S id"   # no camera here
 grep -q 'uid=0' /tmp/last || fail "password fallback without a camera"
+sleep 1
+journalctl -u sima --no-pager | grep -q "service=sudo result=camera" || fail "sudo did not ask for the face"
+session test2 1
+as_demo "sudo -k; printf 'pw12345\n' | sudo -S id"
+grep -q 'uid=0' /tmp/last || fail "password with a remote session"
+sleep 1
+journalctl -u sima --no-pager | grep -q "service=sudo refused: not at the console" || fail "remote login"
+rm /run/systemd/sessions/test[12]
 systemctl stop sima
 as_demo "sudo -k; printf 'pw12345\n' | sudo -S id"
 grep -q 'uid=0' /tmp/last || fail "password fallback without the service"

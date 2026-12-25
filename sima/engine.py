@@ -19,6 +19,8 @@ MIN_SHARPNESS = 12
 FRONTAL = 0.24         # leaves room for a camera that sits beside the monitor
 STILL = 0.10           # yaw spread allowed while the neutral pose is measured
 SAME_FACE = 0.30       # a turned face against the frontal frames just seen
+TURN_LIVENESS = 0.5    # texture check on the turned face; lower because it is seen sideways
+REACTION = 0.2         # nobody turns their head this soon after being asked (seconds)
 
 Tell = Callable[[str], None]
 
@@ -37,7 +39,6 @@ class Result:
     lock: bool = False              # locks immediately
     candidate: np.ndarray | None = None
     template: Template | None = None
-    vector: np.ndarray | None = None  # the look that was accepted
 
 
 def _mean(vectors: list[np.ndarray]) -> np.ndarray:
@@ -66,7 +67,7 @@ def authenticate(frames: Iterable, vision, profile: Profile, cfg: Config, tell: 
                  choose: Callable = secrets.choice) -> Result:
     it = iter(frames)
     seen, result = _identify(it, vision, profile, cfg, tell)
-    if not result.ok or cfg.challenge_steps == 0:
+    if not result.ok:
         return result
     baseline = float(np.median([s[3] for s in seen]))
     anchors = [s[2] for s in seen]
@@ -76,13 +77,22 @@ def authenticate(frames: Iterable, vision, profile: Profile, cfg: Config, tell: 
             tell("center")
             last, failure = _recenter(it, vision, cfg, baseline, last)
             if failure:
-                return failure
+                return _strict(failure)
         side = choose(("left", "right"))
         tell(side)
         last, failure = _turn(it, vision, cfg, baseline, anchors, last, 1 if side == "left" else -1)
         if failure:
-            return failure
+            return _strict(failure)
     return result
+
+
+def _strict(failure: Result) -> Result:
+    """Whoever has seen a direction gets no second one.
+
+    Otherwise a prepared clip could be tried until the right direction comes up.
+    """
+    failure.counts = failure.lock = True
+    return failure
 
 
 def _identify(it, vision, profile: Profile, cfg: Config, tell: Tell) -> tuple[list, Result]:
@@ -120,10 +130,9 @@ def _identify(it, vision, profile: Profile, cfg: Config, tell: Tell) -> tuple[li
             still = np.ptp([s[3] for s in seen]) <= STILL
             if (still and _median(seen, 0) >= cfg.match_threshold
                     and _median(seen, 1) >= cfg.liveness_threshold):
-                look = _mean([s[2] for s in seen])
-                _, template = profile.match(look)
+                _, template = profile.match(_mean([s[2] for s in seen]))
                 return seen, Result(True, "ok", _median(seen, 0), _median(seen, 1),
-                                    template=template, vector=look)
+                                    template=template)
             # Probably the right person: one hint, and time to act on it.
             if (not hinted and now - first_face > cfg.scan_timeout / 2
                     and cfg.learn_floor <= _median(seen, 0) < cfg.match_threshold
@@ -163,30 +172,39 @@ def _track(it, vision, timeout: float, last: Face):
                 return Result(False, "lost", counts=True)
             continue
         lost_since, last = None, face
-        yield image, face
+        yield now, image, face
     return Result(False, "timeout", counts=True)
 
 
 def _turn(it, vision, cfg, baseline, anchors, last, sign) -> tuple[Face, Result | None]:
     right = wrong = 0
+    asked = None
+    live: list[float] = []
     track = _track(it, vision, cfg.challenge_timeout, last)
     while True:
         try:
-            image, face = next(track)
+            now, image, face = next(track)
         except StopIteration as stop:
             return last, stop.value
+        asked = asked or now
         last = face
         delta = (face.yaw - baseline) * sign
         wrong = wrong + 1 if delta <= -cfg.turn_threshold else 0
         if wrong >= 2:
-            return last, Result(False, "wrongway", counts=True, lock=True)
+            return last, Result(False, "wrongway")
         if delta < cfg.turn_threshold:
             right = 0
             continue
-        # The turned head must still be the person who was just recognized.
+        if now - asked < REACTION:
+            return last, Result(False, "spoof")  # was already moving: a recording
+        # The turned head must still be the person who was just recognized, and real.
         v = vision.embed(align(image, face.landmarks))
-        right = right + 1 if max(float(a @ v) for a in anchors) >= SAME_FACE else 0
-        if right >= 2:
+        if max(float(a @ v) for a in anchors) < SAME_FACE:
+            right = 0
+            continue
+        right += 1
+        live.append(vision.liveness(image, face))
+        if right >= 2 and float(np.mean(live[-2:])) >= TURN_LIVENESS:
             return last, None
 
 
@@ -194,7 +212,7 @@ def _recenter(it, vision, cfg, baseline, last) -> tuple[Face, Result | None]:
     track = _track(it, vision, cfg.challenge_timeout, last)
     while True:
         try:
-            _, last = next(track)
+            _, _, last = next(track)
         except StopIteration as stop:
             return last, stop.value
         if abs(last.yaw - baseline) < cfg.turn_threshold / 2:

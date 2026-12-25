@@ -5,7 +5,7 @@
 # language = "auto"             # en, tr, de
 # recognizer = "arcface"        # "sface" is permissively licensed but less robust
 
-# challenge_steps = 1           # random head turns per unlock; 2 is safer, 0 is off
+# challenge_steps = 2           # random head turns per unlock, 1 to 5
 # liveness_threshold = 0.70
 # max_failures = 5              # then the password is needed once
 # password_after_boot = true
