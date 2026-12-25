@@ -35,6 +35,25 @@ jobs:
         with:
           name: Sima-windows
           path: windows/dist
+  screenshots:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[screenshots]')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: windows-screens
+          path: /tmp/screens
+      - name: Put the pictures on their own branch
+        run: |
+          git switch --orphan windows-screens
+          cp /tmp/screens/*.png .
+          git add ./*.png
+          git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -qm "Screenshots from Windows"
+          git push -f origin windows-screens
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build

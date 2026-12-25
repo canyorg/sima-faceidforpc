@@ -7,7 +7,7 @@ OUT=${1:-/tmp/sima-out}
 mkdir -p "$OUT"
 step() { echo; echo "##### $*"; }
 fail() { echo "FAILED: $*"; journalctl -u sima -n 40 --no-pager || true; exit 1; }
-trap 'echo "line $LINENO failed"; systemctl status sima --no-pager -l | head -20; journalctl -u sima -n 30 --no-pager | cut -c1-300' ERR
+trap 'echo "line $LINENO failed"; set +e; journalctl -u sima -n 30 --no-pager | cut -c1-300' ERR
 as_demo() { su demo -c "$1" 2>&1 | tee /tmp/last || true; }
 state() { sima -u demo status | tail -1; }
 
