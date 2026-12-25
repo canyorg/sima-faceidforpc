@@ -17,7 +17,8 @@ jobs:
           python-version: "3.13"
       - run: pip install pip-audit
       - run: pip-audit --require-hashes --disable-pip -r requirements.txt
-      - run: pip-audit --require-hashes --disable-pip -r windows/requirements.txt
+      - run: pip-audit --require-hashes --disable-pip -r windows/requirements.txt --ignore-vuln CVE-2026-137940
+        # Pillow, no fixed version yet: ImageMath on crafted TIFFs. Sima only draws, it opens no images.
       - run: shellcheck -x -e SC1091 install.sh uninstall.sh tests/distro.sh
   codeql:
     runs-on: ubuntu-latest
@@ -42,3 +43,10 @@ jobs:
       - if: matrix.build == 'manual'
         run: sudo apt-get update && sudo apt-get install -y libpam0g-dev && make
       - uses: github/codeql-action/analyze@107d1bed955603d0450c957e04541fd3660ec063  # v3
+        with:
+          output: sarif
+      - name: No findings allowed
+        run: |
+          jq -r '.runs[].results[] | "FINDING \(.ruleId) \(.locations[0].physicalLocation | "\(.artifactLocation.uri):\(.region.startLine)") \(.message.text)"' sarif/*.sarif | tee findings
+          echo "$(wc -l < findings) findings"
+          test ! -s findings

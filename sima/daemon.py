@@ -169,6 +169,7 @@ class Daemon:
         # Profiles from before cameras were tied to them need the password once.
         blocked = blocked or (None if profile.camera else "password_due")
         if blocked:
+            log.info("auth user=%s service=%s result=%s", user, service, blocked)
             tell(blocked)
             return client.send("NO " + self._issue(user, None))
 

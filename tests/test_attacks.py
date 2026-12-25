@@ -57,6 +57,8 @@ class Player:
 
 @pytest.fixture
 def rig(tmp_path, monkeypatch):
+    if os.getuid() != 0:
+        pytest.skip("the service only talks to root")
     monkeypatch.setattr(daemon_module, "at_the_console", lambda *_: True)
     cam = Player()
     cfg = Config(state_dir=str(tmp_path), run_dir=str(tmp_path), language="en")

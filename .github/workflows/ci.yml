@@ -17,4 +17,4 @@ jobs:
       - run: pip install --require-hashes -r requirements.txt
       - run: pip install pytest ruff pillow
       - run: ruff check .
-      - run: make test
+      - run: sudo env "PATH=$PATH" make test   # the service only talks to root
