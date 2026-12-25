@@ -177,7 +177,7 @@ def main():
         for tpl in profile.enrolled:
             noise = rng.normal(size=512)
             noise -= (noise @ tpl.vector) * tpl.vector
-            v = 0.40 * tpl.vector + 0.917 * noise / np.linalg.norm(noise)
+            v = 0.37 * tpl.vector + 0.929 * noise / np.linalg.norm(noise)
             tpl.vector = (v / np.linalg.norm(v)).astype(np.float32)
         daemon.store.save(profile)
         expect("changed look, wrong password: refused", False, True, "wrong")

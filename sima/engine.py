@@ -37,6 +37,7 @@ class Result:
     lock: bool = False              # locks immediately
     candidate: np.ndarray | None = None
     template: Template | None = None
+    vector: np.ndarray | None = None  # the look that was accepted
 
 
 def _mean(vectors: list[np.ndarray]) -> np.ndarray:
@@ -119,9 +120,10 @@ def _identify(it, vision, profile: Profile, cfg: Config, tell: Tell) -> tuple[li
             still = np.ptp([s[3] for s in seen]) <= STILL
             if (still and _median(seen, 0) >= cfg.match_threshold
                     and _median(seen, 1) >= cfg.liveness_threshold):
-                _, template = profile.match(_mean([s[2] for s in seen]))
+                look = _mean([s[2] for s in seen])
+                _, template = profile.match(look)
                 return seen, Result(True, "ok", _median(seen, 0), _median(seen, 1),
-                                    template=template)
+                                    template=template, vector=look)
             # Probably the right person: one hint, and time to act on it.
             if (not hinted and now - first_face > cfg.scan_timeout / 2
                     and cfg.learn_floor <= _median(seen, 0) < cfg.match_threshold

@@ -86,6 +86,10 @@ systemctl daemon-reload
 systemctl enable -q sima
 systemctl restart sima
 
+if command -v gnome-shell >/dev/null && [[ -n ${SUDO_USER:-} ]]; then
+    sima indicator enable || true
+fi
+
 cat <<'EOF'
 
 Installed. Next:
@@ -94,6 +98,5 @@ Installed. Next:
   sudo sima pam enable sudo           try it with sudo first (keep a root shell open)
   sudo sima pam enable gdm-password   then the login and lock screen
 
-On-screen indicator: log out and in once, then run (without sudo)
-  gnome-extensions enable sima@canyorg.github.io
+Log out and in once to load the on-screen indicator.
 EOF

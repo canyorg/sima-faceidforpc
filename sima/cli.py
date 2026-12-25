@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import os
 import pwd
 import socket
@@ -98,7 +99,41 @@ def set_login_indicator(enable: bool, dconf: Path = DCONF, stock: Path = STOCK_P
     keys.chmod(0o644)
 
 
-def doctor() -> bool:
+def as_user(user: str, *command: str) -> str:
+    """Run a command inside the user's desktop session."""
+    uid = pwd.getpwnam(user).pw_uid
+    r = subprocess.run(
+        ["runuser", "-u", user, "--", "env", f"XDG_RUNTIME_DIR=/run/user/{uid}",
+         f"DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/{uid}/bus", "LC_ALL=C", *command],
+        capture_output=True, text=True, timeout=10, cwd="/")
+    if r.returncode:
+        raise OSError(r.stderr.strip() or f"{command[0]} failed")
+    return r.stdout.strip()
+
+
+def set_indicator(user: str, enable: bool) -> None:
+    """Edits the setting directly, which also works before GNOME has seen the extension."""
+    for key, wanted in (("enabled-extensions", enable), ("disabled-extensions", False)):
+        raw = as_user(user, "gsettings", "get", "org.gnome.shell", key).removeprefix("@as ")
+        names = ast.literal_eval(raw)
+        new = [n for n in names if n != EXTENSION] + ([EXTENSION] if wanted else [])
+        if new != names:
+            as_user(user, "gsettings", "set", "org.gnome.shell", key, str(new))
+
+
+def indicator_state(user: str) -> str:
+    try:
+        off = as_user(user, "gsettings", "get", "org.gnome.shell", "disable-user-extensions")
+        if off == "true":
+            return "all extensions are switched off in GNOME (Extensions app)"
+        info = as_user(user, "gnome-extensions", "info", EXTENSION)
+    except (OSError, subprocess.TimeoutExpired) as e:
+        return f"not loaded, log out and in ({e})"
+    lines = [x.strip() for x in info.splitlines()]
+    return ", ".join(x for x in lines if x.startswith(("Enabled", "State")))
+
+
+def doctor(user: str) -> bool:
     good = True
 
     def check(ok: bool, text: str, hint: str = "") -> None:
@@ -132,6 +167,16 @@ def doctor() -> bool:
             print(f"--    {service}: {'enabled' if pamconf.enabled(text) else 'not enabled'}")
             check(not any(pamconf._HOWDY.match(x) for x in text.splitlines()),
                   f"{service}: no active howdy line", f"sudo sima pam enable {service}")
+    if Path("/usr/bin/gnome-extensions").exists():
+        print(f"--    indicator for {user}: {indicator_state(user)}")
+    if cfg.socket_path.exists():
+        print(f"--    {user}:")
+        try:
+            request(f"STATUS {user}")
+        except SystemExit as e:  # still show the log below
+            check(False, str(e))
+    print("--    last attempts:")
+    subprocess.run(["journalctl", "-u", "sima", "-n", "15", "--no-pager", "-o", "cat"], check=False)
     return good
 
 
@@ -155,6 +200,8 @@ def main() -> None:
     c = sub.add_parser("pam", help="turn face unlock on or off for a service")
     c.add_argument("action", choices=("enable", "disable"))
     c.add_argument("service", nargs="+", choices=pamconf.ALLOWED)
+    i = sub.add_parser("indicator", help="show the indicator on the desktop and lock screen")
+    i.add_argument("action", choices=("enable", "disable"))
     i = sub.add_parser("login-indicator", help="show the indicator on the GDM login screen")
     i.add_argument("action", choices=("enable", "disable"))
     a = p.parse_args()
@@ -162,13 +209,20 @@ def main() -> None:
     if os.geteuid() != 0:
         sys.exit("Run this with sudo.")
     if a.cmd == "doctor":
-        sys.exit(not doctor())
+        sys.exit(not doctor(a.user))
     if a.cmd == "download":
         cfg = config.load()
         for name in models.required(cfg.recognizer):
             fresh = models.fetch(name, Path(cfg.model_dir))
             print(f"{name:<10} {'downloaded' if fresh else 'already present'}  "
                   f"[{models.MODELS[name].license}]")
+        return
+    if a.cmd == "indicator":
+        try:
+            set_indicator(a.user, a.action == "enable")
+        except (OSError, KeyError, subprocess.TimeoutExpired) as e:
+            sys.exit(f"Not changed: {e}")
+        print(f"Indicator {a.action}d for {a.user}. Log out and in once.")
         return
     if a.cmd == "login-indicator":
         try:

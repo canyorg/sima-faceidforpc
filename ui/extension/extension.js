@@ -41,7 +41,7 @@ export default class SimaExtension extends Extension {
         });
         this._pill.add_child(this._icon);
         this._pill.add_child(this._label);
-        Main.layoutManager.addTopChrome(this._pill, {affectsInputRegion: false});
+        Main.layoutManager.addTopChrome(this._pill);
         this._pill.connectObject('notify::width', () => this._place(), this);
 
         // Watching the file itself also works while it does not exist yet.

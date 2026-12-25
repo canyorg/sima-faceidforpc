@@ -8,7 +8,7 @@ from pathlib import Path
 CONFIG_PATH = Path("/etc/sima/config.toml")
 
 # (match, learn floor) per recognizer. See "Thresholds" in docs/SECURITY.md.
-THRESHOLDS = {"arcface": (0.42, 0.30), "sface": (0.50, 0.42)}
+THRESHOLDS = {"arcface": (0.38, 0.30), "sface": (0.50, 0.42)}
 
 
 @dataclass
@@ -24,16 +24,16 @@ class Config:
     learn_floor: float = 0.0      # 0 = the recognizer's default
     liveness_threshold: float = 0.70
     challenge_steps: int = 1      # random head turns; 0 disables (not advised)
-    turn_threshold: float = 0.22
+    turn_threshold: float = 0.18
 
-    max_failures: int = 3
+    max_failures: int = 5
     password_after_boot: bool = True
     password_max_age_hours: float = 72.0
     learn: bool = True
     max_learned: int = 8
 
     no_face_timeout: float = 3.0
-    scan_timeout: float = 4.0
+    scan_timeout: float = 6.0
     challenge_timeout: float = 7.0
 
     model_dir: str = "/var/lib/sima-models"
@@ -54,7 +54,7 @@ class Config:
         self.learn_floor = self.learn_floor or floor
         if not floor - 0.05 <= self.learn_floor <= self.match_threshold <= 1:
             raise ValueError("learn_floor is unsafely low or above match_threshold")
-        if self.match_threshold < match - 0.07:
+        if self.match_threshold < match - 0.03:
             raise ValueError("match_threshold is unsafely low for this recognizer")
         if self.max_failures < 1 or not 0 <= self.challenge_steps <= 5:
             raise ValueError("max_failures must be >= 1 and challenge_steps 0-5")

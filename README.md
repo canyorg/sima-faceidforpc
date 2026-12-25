@@ -8,7 +8,7 @@ Face unlock for Linux (`sudo`, GDM login and lock screen) for ordinary webcams.
 - **Guided setup.** Hold still, then turn your head from right to left while a ring fills up. A second scan covers glasses.
 - **On-screen indicator.** A small pill at the top of the GNOME desktop and lock screen says what to do: hold still, turn left, take off your glasses.
 - **Asks for a random head turn.** A photo, printed or on a phone, cannot turn its nose relative to its eyes. Turning the wrong way pauses face unlock until the next password.
-- **Password first after a reboot**, after 72 hours and after three failures.
+- **Password first after a reboot**, after 72 hours and after five failures.
 - **Separate daemon.** The camera, models and face data stay in one sandboxed service. The PAM module is a small C client, and only root can talk to the service.
 - **No photos stored.** Only face vectors are kept, encrypted with AES-256-GCM. The key is sealed by your TPM if you have one.
 - **Offline.** The service has no network access. Models are downloaded once, at install, and checked against pinned SHA-256 hashes.
@@ -30,7 +30,7 @@ sima-setup          # without a desktop: sudo sima enroll
 sudo sima test
 ```
 
-For the indicator, log out and in once, then run `gnome-extensions enable sima@canyorg.github.io` (GNOME 46 to 50).
+Log out and in once to see the indicator (GNOME 46 to 50).
 
 The installer never changes your login. Turn it on yourself, `sudo` first, with a root shell open in a second terminal:
 
@@ -52,6 +52,7 @@ Any active Howdy lines in those files are switched off, because Howdy would let 
 | `sima forget` | Delete everything learned automatically |
 | `sima wipe` | Delete all of a user's face data |
 | `sima status` / `doctor` | Is it ready / is the installation healthy |
+| `sima indicator enable\|disable` | The indicator on the desktop and lock screen |
 | `sima pam enable\|disable SERVICE` | `sudo`, `gdm-password`, `sddm`, `lightdm` |
 
 Settings are in `/etc/sima/config.toml`. Logs: `journalctl -u sima`.

@@ -6,7 +6,7 @@ Sıradan web kameraları için Linux yüz tanıma: `sudo`, GDM giriş ve kilit e
 - **Yönlendirmeli ayarlama ekranı var.** Sabit dur, sonra başını sağdan sola çevir. Çember doldukça ilerler. Gözlük için ikinci tarama yapılır.
 - **Ekranda simge çıkar.** GNOME masaüstünde ve kilit ekranında ne yapacağını söyler: hareket etme, soluna çevir, gözlüğünü çıkar.
 - **Rastgele yöne baş çevirme ister.** Fotoğraf bunu yapamaz. Yanlış yöne dönülürse bir sonraki şifreye kadar yüz tanıma kapanır.
-- **Şu durumlarda önce şifre ister:** yeniden başlatma, 72 saat, üç başarısız deneme.
+- **Şu durumlarda önce şifre ister:** yeniden başlatma, 72 saat, beş başarısız deneme.
 - **Fotoğraf saklamaz.** Yalnızca şifreli yüz vektörleri tutulur. TPM varsa anahtarı o korur.
 - **Çevrimdışı çalışır.**
 
@@ -21,7 +21,7 @@ sima-setup
 sudo sima test
 ```
 
-Simge için bir kez oturumu kapatıp aç, sonra: `gnome-extensions enable sima@canyorg.github.io`
+Simge için bir kez oturumu kapatıp aç.
 
 Kurulum giriş ayarlarına dokunmaz. İkinci bir terminalde `sudo -i` açık dururken önce `sudo` için etkinleştir, çalışırsa kilit ekranına geç:
 

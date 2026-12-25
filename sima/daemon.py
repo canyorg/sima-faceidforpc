@@ -174,6 +174,7 @@ class Daemon:
                 self.lockout.succeeded(user)
                 if r.template is not None and r.template.label == "learned":
                     self._touch(user, r.template)
+                self._follow(user, r)
                 self.status.show(user, "ok", self.text("ok"), login)
                 return client.send("OK")
             if r.counts:
@@ -187,6 +188,20 @@ class Daemon:
             if np.array_equal(t.vector, used.vector):
                 t.used = time.time()
                 self.store.save(profile)
+
+    def _follow(self, user: str, r: engine.Result) -> None:
+        """Keep up with gradual change after a complete but narrow success.
+
+        Stricter than learning with the password: the look must reach the unlock
+        threshold against the enrolled templates themselves.
+        """
+        weak = r.score < self.cfg.match_threshold + 0.15
+        if not (self.cfg.learn and weak and self.cfg.challenge_steps and r.vector is not None):
+            return
+        profile = self.store.load(user)
+        if profile.learn(r.vector, self.cfg.match_threshold, self.cfg.max_learned):
+            self.store.save(profile)
+            log.info("followed a gradual change for user=%s", user)
 
     def _issue(self, user: str, candidate: np.ndarray | None) -> str:
         now = time.monotonic()

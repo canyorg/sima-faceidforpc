@@ -106,7 +106,7 @@ def test_screen_texture_rejected():
 
 
 def test_changed_look_offers_candidate():
-    r, _ = run([Shot(who=similar(ME, 0.36))] * 200)
+    r, _ = run([Shot(who=similar(ME, 0.34))] * 200)
     assert not r.ok and r.reason == "learnable" and r.candidate is not None
 
 
@@ -178,7 +178,7 @@ def test_enroll_hints_and_other_face():
 
 
 def test_glasses_hint_then_success():
-    shots = [Shot(who=similar(ME, 0.36))] * 60 + STILL + STILL + [Shot(yaw=0.35)] * 3
+    shots = [Shot(who=similar(ME, 0.34))] * 60 + STILL + STILL + [Shot(yaw=0.35)] * 3
     r, said = run(shots)
     assert r.ok and said == ["glasses_off", "left"]
     # A stranger gets no such help.

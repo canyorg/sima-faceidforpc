@@ -12,7 +12,7 @@ Sima replaces typing a password when someone without your password has a short t
 | Printed photo, photo on a phone | Texture check, then a random head turn |
 | Swinging the photo | Turn is measured as the nose position in the eye-mouth plane, which barely changes for a flat object |
 | Switching to another face midway | Continuous tracking, and the turned face must match the frontal one |
-| Repeated tries | Pause after 3 failures, or at once after a wrong turn |
+| Repeated tries | Pause after 5 failures, or at once after a wrong turn |
 | Someone else's face being learned | Needs the correct password, a live face and a minimum likeness to a deliberately recorded face |
 | Stolen face files | AES-256-GCM, bound to the user name, TPM-sealed key where available |
 | Tampered models | SHA-256 checked at every start |
@@ -38,10 +38,12 @@ Cosine similarity on 300 image pairs (25 images, from the DeepFace test set). Th
 | Same person, lowest | 0.52 | 0.60 |
 | Same person with drawn-on glasses and beard, lowest / median | 0.40 / 0.57 | 0.41 / 0.55 |
 | Different people, highest | 0.20 | 0.34 |
-| **Unlock threshold** | **0.42** | **0.50** |
+| **Unlock threshold** | **0.38** | **0.50** |
 | **Lowest score that can be learned** | **0.30** | **0.42** |
 
-A photo tilted up to 50 degrees moved the turn value by at most 0.09. The threshold is 0.22, and real head turns in the test videos went past 0.45.
+A photo tilted up to 50 degrees moved the turn value by at most 0.09. The threshold is 0.18, and real head turns in the test videos went past 0.45.
+
+A complete but narrow success (face and head turn) also adds the current look, if it reaches the unlock threshold against the *enrolled* templates. This follows a growing beard without a password, and cannot move beyond what would have been accepted anyway.
 
 ## How the password is noticed
 
