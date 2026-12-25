@@ -5,6 +5,7 @@ Sıradan web kameraları için Linux yüz tanıma: `sudo`, GDM giriş ve kilit e
 - **Değişen halini öğrenir.** Gözlük, sakal ya da yeni saç yüzünden emin olamazsa şifreni ister. Şifre doğruysa o halini hatırlar.
 - **Yönlendirmeli ayarlama ekranı var.** Sabit dur, sonra başını sağdan sola çevir. Çember doldukça ilerler. Gözlük için ikinci tarama yapılır.
 - **Ekranda simge çıkar.** GNOME masaüstünde ve kilit ekranında ne yapacağını söyler: hareket etme, soluna çevir, gözlüğünü çıkar.
+- **Dik otur uyarısı verir (isteğe bağlı).** `sudo sima posture on` dik halini kaydeder, birkaç dakikada bir kısaca bakar.
 - **Rastgele yöne baş çevirme ister.** Fotoğraf bunu yapamaz. Yanlış yöne dönülürse bir sonraki şifreye kadar yüz tanıma kapanır.
 - **Şu durumlarda önce şifre ister:** yeniden başlatma, 72 saat, beş başarısız deneme.
 - **Fotoğraf saklamaz.** Yalnızca şifreli yüz vektörleri tutulur. TPM varsa anahtarı o korur.

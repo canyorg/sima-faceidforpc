@@ -78,6 +78,20 @@ _TEXT = {
                   "Zu dunkel. Licht vor dir einschalten"),
     "hint_blur": ("Move more slowly", "Daha yavaş hareket et", "Langsamer bewegen"),
     "hint_level": ("Keep your head upright", "Başını dik tut", "Kopf gerade halten"),
+    "posture_low": ("Sit up straight", "Dik otur", "Gerade sitzen"),
+    "posture_close": ("You are close to the screen, lean back",
+                      "Ekrana çok yaklaştın, arkana yaslan",
+                      "Zu nah am Bildschirm, lehn dich zurück"),
+    "posture_tilt": ("Your head is tilted, sit up straight", "Başın yana eğik, dik otur",
+                     "Dein Kopf ist geneigt, sitz gerade"),
+    "posture_learn": ("Sit up straight and look at the screen",
+                      "Dik otur ve ekrana bak",
+                      "Setz dich gerade hin und schau auf den Bildschirm"),
+    "posture_good": ("You are sitting well", "Dik oturuyorsun", "Du sitzt gut"),
+    "posture_unseen": ("Could not see your face clearly", "Yüzünü net göremedim",
+                       "Dein Gesicht war nicht klar zu sehen"),
+    "posture_off": ("The posture reminder is off", "Duruş uyarısı kapalı",
+                    "Die Haltungserinnerung ist aus"),
 }
 LANGUAGES = ("en", "tr", "de")
 

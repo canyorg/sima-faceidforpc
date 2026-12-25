@@ -36,6 +36,10 @@ class Config:
     scan_timeout: float = 6.0
     challenge_timeout: float = 7.0
 
+    posture_drop: float = 0.35    # how far the face may sink, in face heights
+    posture_closer: float = 0.30  # how much larger it may get by leaning in
+    posture_tilt: float = 7.0     # as measured; the detector sees about half the real angle
+
     model_dir: str = "/var/lib/sima-models"
     state_dir: str = "/var/lib/sima"
     run_dir: str = "/run/sima"
@@ -58,6 +62,8 @@ class Config:
             raise ValueError("match_threshold is unsafely low for this recognizer")
         if self.max_failures < 1 or not 0 <= self.challenge_steps <= 5:
             raise ValueError("max_failures must be >= 1 and challenge_steps 0-5")
+        if min(self.posture_drop, self.posture_closer, self.posture_tilt) <= 0:
+            raise ValueError("the posture limits must be positive")
         if self.turn_threshold < 0.15:
             raise ValueError("turn_threshold below 0.15 lets a swung photo pass")
 

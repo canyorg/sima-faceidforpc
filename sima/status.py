@@ -14,8 +14,9 @@ import time
 from pathlib import Path
 
 log = logging.getLogger("simad")
-ICONS = {"left": "left", "right": "right", "ok": "ok"}
-SCANNING = {"look", "center", "glasses_off"}
+ICONS = {"left": "left", "right": "right", "ok": "ok", "posture_good": "ok",
+         "posture_low": "posture", "posture_close": "posture", "posture_tilt": "posture"}
+SCANNING = {"look", "center", "glasses_off", "posture_learn"}
 
 
 class Status:

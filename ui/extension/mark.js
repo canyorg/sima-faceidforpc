@@ -6,6 +6,7 @@ export const COLORS = {
     left: [0.55, 0.95, 0.55],
     right: [0.55, 0.95, 0.55],
     ok: [0.55, 0.95, 0.55],
+    posture: [1.0, 0.82, 0.35],
     fail: [1.0, 0.66, 0.30],
 };
 
@@ -72,6 +73,16 @@ export function drawMark(cr, size, state, t) {
         cr.moveTo(shake - 15, 15);
         cr.lineTo(shake + 15, 15);
         cr.stroke();
+    } else if (state === 'posture') {
+        // Slumped, then sitting up, over and over.
+        const up = Math.min(1, Math.max(0, (t % 2 - 0.4) / 0.5));
+        cr.save();
+        cr.translate(0, 13 * (1 - up) - 1);
+        cr.rotate(0.25 * (1 - up));
+        cr.scale(0.85, 0.85);
+        drawEyes(cr, 0, 1);
+        drawSmile(cr, 0);
+        cr.restore();
     } else {
         // The user's own left is also the left side of the screen.
         const side = state === 'left' ? -1 : state === 'right' ? 1 : 0;

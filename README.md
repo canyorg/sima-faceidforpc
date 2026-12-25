@@ -7,6 +7,7 @@ Face unlock for Linux (`sudo`, GDM login and lock screen) for ordinary webcams.
 - **Learns your changing looks.** New glasses, a beard or a haircut may cost you one password. If the camera saw a live face that was probably you and the password was right, Sima remembers that look.
 - **Guided setup.** Hold still, then turn your head from right to left while a ring fills up. A second scan covers glasses.
 - **On-screen indicator.** A small pill at the top of the GNOME desktop and lock screen says what to do: hold still, turn left, take off your glasses.
+- **Posture reminder (optional).** `sima posture on` saves how you sit when upright, then looks for a moment every few minutes and tells you when you slump, lean in or tilt.
 - **Asks for a random head turn.** A photo, printed or on a phone, cannot turn its nose relative to its eyes. Turning the wrong way pauses face unlock until the next password.
 - **Password first after a reboot**, after 72 hours and after five failures.
 - **Separate daemon.** The camera, models and face data stay in one sandboxed service. The PAM module is a small C client, and only root can talk to the service.
@@ -17,7 +18,7 @@ Face unlock for Linux (`sudo`, GDM login and lock screen) for ordinary webcams.
 > An ordinary camera cannot match infrared systems such as Face ID or Windows Hello. Sima is meant to be
 > convenient, not stronger than your password. Read [docs/SECURITY.md](docs/SECURITY.md) first.
 
-![Indicator states: looking, turn left, turn right, recognized, not recognized](docs/indicator.png)
+![Indicator states: looking, turn left, turn right, recognized, slumped, sitting up, not recognized](docs/indicator.png)
 
 ## Install
 
@@ -52,6 +53,7 @@ Any active Howdy lines in those files are switched off, because Howdy would let 
 | `sima forget` | Delete everything learned automatically |
 | `sima wipe` | Delete all of a user's face data |
 | `sima status` / `doctor` | Is it ready / is the installation healthy |
+| `sima posture on [MINUTES]` / `off` / `now` | Posture reminder, every 5 minutes unless told otherwise |
 | `sima indicator enable\|disable` | The indicator on the desktop and lock screen |
 | `sima pam enable\|disable SERVICE` | `sudo`, `gdm-password`, `sddm`, `lightdm` |
 
@@ -63,6 +65,7 @@ Settings are in `/etc/sima/config.toml`. Logs: `journalctl -u sima`.
 - Face login does not unlock the GNOME keyring, because there is no password to unlock it with. The password after each boot takes care of that.
 - KDE's lock screen does not run as root and is not supported.
 - Face unlock is refused in SSH and other remote sessions.
+- The posture reminder switches the camera on for about two seconds each time. It pauses while the screen is locked, while you are idle and while another program uses the camera. Run `sima posture on` again after moving the camera. It is a nudge, not medical advice.
 
 ## Licenses
 

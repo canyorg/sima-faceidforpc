@@ -12,3 +12,8 @@
 # password_max_age_hours = 72
 # learn = true                  # remember a new look after face + password
 # max_learned = 8
+
+# Posture reminder ("sima posture on"): smaller numbers warn sooner.
+# posture_drop = 0.35           # face sinks by this many face heights
+# posture_closer = 0.30         # face looks this much larger
+# posture_tilt = 7.0            # as measured, about half the real angle

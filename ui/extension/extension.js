@@ -12,7 +12,7 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import {drawMark} from './mark.js';
 
 const ICON = 44;
-const HIDE_AFTER = {ok: 1200, fail: 3500};  // ms
+const HIDE_AFTER = {ok: 1200, fail: 3500, posture: 6000};  // ms
 const GIVE_UP_AFTER = 20000;                // if the daemon dies mid-scan
 
 export default class SimaExtension extends Extension {

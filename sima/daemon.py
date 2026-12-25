@@ -6,6 +6,7 @@ Protocol (one request per connection, UTF-8 lines, root peers only):
     CONFIRM <user> <token> -> OK | NO       password was correct, sent by pam_sima
     ENROLL <user> <label> <force 0|1> [ui]  also sends EVT <json> when ui is given
     TEST <user>, LIST <user>,
+    POSTURE <user> on <minutes> | off | now
     REMOVE <user> <label>, FORGET <user>, WIPE <user>, STATUS <user>
 """
 from __future__ import annotations
@@ -28,7 +29,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import config, engine
+from . import config, engine, posture
 from .camera import Camera, CameraError
 from .messages import Messages
 from .status import Status
@@ -100,6 +101,9 @@ class Daemon:
         self.status = Status(cfg.run_dir)
         self.camera = camera or (lambda: Camera(cfg.camera, cfg.width, cfg.height))
         self._camera_lock = threading.Lock()
+        self._camera_wanted = 0  # requests waiting while the posture check looks
+        self._posture_due: dict[str, float] = {}
+        self._posture_bad: dict[str, int] = {}
         self._lock = threading.RLock()  # guards store, lockout and tokens
         self._tokens: dict[str, tuple[str, float, np.ndarray | None]] = {}
 
@@ -127,8 +131,12 @@ class Daemon:
 
     def _frames(self, client: Client):
         """Camera frames that stop as soon as the client hangs up."""
-        if not self._camera_lock.acquire(timeout=2):
-            raise CameraError("camera is busy")
+        self._camera_wanted += 1
+        try:
+            if not self._camera_lock.acquire(timeout=4):
+                raise CameraError("camera is busy")
+        finally:
+            self._camera_wanted -= 1
         try:
             with self.camera() as cam:
                 for item in cam.frames():
@@ -350,6 +358,7 @@ class Daemon:
     def do_wipe(self, client: Client, user: str) -> None:
         with self._lock:
             self.store.delete(user)
+            posture.path(self.cfg, user).unlink(missing_ok=True)
         client.send("OK")
 
     def do_status(self, client: Client, user: str) -> None:
@@ -359,6 +368,97 @@ class Daemon:
                    f"{len(p.learned)} learned templates")
         client.say("face unlock " + ("ready" if not reason else self.text(reason)))
         client.send("OK")
+
+    # -- posture ----------------------------------------------------------
+
+    def _look(self, user: str) -> posture.Pose | None:
+        """One short look. Gives way at once when a login needs the camera."""
+        if not self._camera_lock.acquire(blocking=False):
+            return None
+        try:
+            with self._lock:
+                profile = self.store.load(user)
+
+            def is_user(image, face) -> bool:
+                if not profile.enrolled:
+                    return True
+                v = self.vision.embed(engine.align(image, face.landmarks))
+                return profile.match(v)[0] >= self.cfg.learn_floor
+            with self.camera() as cam:
+                return posture.look(cam.frames(), self.vision, is_user,
+                                    lambda: self._camera_wanted > 0)
+        finally:
+            self._camera_lock.release()
+
+    def do_posture(self, client: Client, user: str, action: str, minutes: str = "5") -> None:
+        if action == "off":
+            posture.path(self.cfg, user).unlink(missing_ok=True)
+            return client.send("OK")
+        saved = posture.load(self.cfg, user)
+        if action == "now" and saved is None:
+            client.say(self.text("posture_off"))
+            return client.send("NO")
+        if action == "on":
+            client.say(self.text("posture_learn"))
+            self.status.show(user, "posture_learn", self.text("posture_learn"))
+            time.sleep(3)  # time to actually do it
+        try:
+            pose = self._look(user)
+        except CameraError as e:
+            client.say(str(e))
+            return client.send("NO")
+        if pose is None:
+            client.say(self.text("posture_unseen"))
+            self.status.show(user, "posture_unseen", self.text("posture_unseen"))
+            return client.send("NO")
+        if action == "on":
+            every = min(120.0, max(1.0, float(minutes)))
+            saved = posture.Settings(pose, every)
+            posture.save(self.cfg, user, saved)
+            self._posture_due[user] = time.monotonic() + every * 60
+        key = posture.judge(pose, saved.upright, self.cfg) or "posture_good"
+        self.status.show(user, key, self.text(key))
+        u = saved.upright
+        client.say(f"{self.text(key)}  (sunk {(pose.y - u.y) / u.size:+.2f}, "
+                   f"closer {pose.size / u.size - 1:+.2f}, tilt {pose.roll - u.roll:+.0f})")
+        return client.send("OK")
+
+    def posture_step(self, now: float, present: set[str]) -> None:
+        """Check whoever is due. One bad look is checked again before warning."""
+        for user in present:
+            settings = posture.load(self.cfg, user)
+            if settings is None:
+                self._posture_due.pop(user, None)
+                continue
+            pause = settings.minutes * 60
+            if now < self._posture_due.setdefault(user, now + pause):
+                continue
+            self._posture_due[user] = now + pause
+            try:
+                pose = self._look(user)
+            except CameraError:
+                continue  # in a video call, for example
+            key = pose and posture.judge(pose, settings.upright, self.cfg)
+            if not key:
+                self._posture_bad[user] = 0
+                continue
+            self._posture_bad[user] = self._posture_bad.get(user, 0) + 1
+            if self._posture_bad[user] < 2:
+                self._posture_due[user] = now + 20
+                continue
+            self._posture_bad[user] = 0
+            self.status.show(user, key, self.text(key))
+            log.info("posture reminder for user=%s: %s", user, key)
+
+    def _posture_loop(self) -> None:
+        while True:
+            time.sleep(5)
+            try:
+                # Ask logind only if somebody uses this at all.
+                if any(Path(self.cfg.state_dir).glob("*.posture")):
+                    self.posture_step(time.monotonic(), posture.present_users())
+            except Exception:
+                log.exception("posture check failed")
 
     # -- server -----------------------------------------------------------
 
@@ -383,6 +483,7 @@ class Daemon:
             os.umask(old)
             server.listen(8)
             notify("READY=1")
+            threading.Thread(target=self._posture_loop, daemon=True).start()
             while True:
                 conn, _ = server.accept()
                 slots.acquire()

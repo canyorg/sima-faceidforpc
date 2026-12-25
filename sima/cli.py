@@ -200,6 +200,9 @@ def main() -> None:
     c = sub.add_parser("pam", help="turn face unlock on or off for a service")
     c.add_argument("action", choices=("enable", "disable"))
     c.add_argument("service", nargs="+", choices=pamconf.ALLOWED)
+    i = sub.add_parser("posture", help="remind you to sit up straight")
+    i.add_argument("action", choices=("on", "off", "now"))
+    i.add_argument("minutes", nargs="?", type=float, default=5, help="1 to 120, default 5")
     i = sub.add_parser("indicator", help="show the indicator on the desktop and lock screen")
     i.add_argument("action", choices=("enable", "disable"))
     i = sub.add_parser("login-indicator", help="show the indicator on the GDM login screen")
@@ -247,6 +250,8 @@ def main() -> None:
     line = f"{a.cmd.upper()} {a.user}"
     if a.cmd == "enroll":
         line += f" {a.label} {int(a.force)}"
+    elif a.cmd == "posture":
+        line += f" {a.action}" + (f" {a.minutes}" if a.action == "on" else "")
     elif a.cmd == "remove":
         line += f" {a.label}"
     sys.exit(not request(line, live=a.cmd == "test"))
