@@ -10,7 +10,7 @@
 
 Kameraya bak, başını söylenen yöne çevir; `sudo`, kilit ekranı ya da giriş ekranı açılsın. Şifren her zaman çalışmaya devam eder. Sima tamamen kendi bilgisayarında çalışır.
 
-> **Durum: alfa.** Sıradan bir kamera, Face ID ya da Windows Hello gibi kızılötesi sistemlerin güvenliğine ulaşamaz. Sima şifrenden daha güçlü değil, daha pratiktir. Güvenmeden önce [Güvenlik](docs/SECURITY.md) sayfasını oku (İngilizce).
+> **Durum: alfa.** Sıradan bir kamera, Face ID ya da Windows Hello gibi kızılötesi sistemlerin güvenliğine ulaşamaz. Sima şifrenden daha güçlü değil, daha pratiktir. Güvenmeden önce [Güvenlik](docs/SECURITY.tr.md) sayfasını oku.
 
 ## Ekran görüntüleri
 
@@ -27,7 +27,8 @@ Ekranın üstündeki simgenin söyledikleri:
 ## Özellikler
 
 - **Değişen halini öğrenir.** Yeni gözlük, sakal ya da saç yüzünden emin olamazsa bir kez şifreni ister. Şifre doğruysa o halini hatırlar.
-- **Rastgele yöne baş çevirme ister.** Basılı ya da telefondaki bir fotoğraf bunu yapamaz. Yanlış yöne dönersen şifreni girene kadar yüz tanıma kapanır.
+- **Rastgele yönlere iki baş dönüşü ister.** Basılı ya da telefondaki bir fotoğraf bunu yapamaz. Yanlış döner, dönmez ya da iptal edersen şifreni girene kadar yüz tanıma kapanır.
+- **Yalnızca senin kameranla çalışır.** Yüzün, kaydedildiği kameraya bağlıdır. Başkasının taktığı kamera ve uzaktan bağlantılar reddedilir.
 - **Yönlendirmeli kurulum.** Sabit dur, sonra başını sağdan sola çevir. Çember doldukça ilerler. Gözlük için ikinci bir tarama yapılır.
 - **Ekrandaki simge.** GNOME masaüstünün ve kilit ekranının üstündeki küçük yüz ne yapacağını söyler. İstersen giriş ekranına da eklenir.
 - **Uzaklaşınca kilitler (isteğe bağlı).** 20 dakikada bir, ya da senin seçtiğin sıklıkta, ekranın başında biri var mı diye bakar. Kimse yoksa 10 saniye geri sayar ve ekranı kilitler. Fareyi oynatırsan vazgeçer.
@@ -119,11 +120,13 @@ sudo sima posture off
 | `sima posture on [MIN]` / `off` / `now` | Duruş uyarısı, varsayılan 5 dakika |
 | `sima pam enable\|disable SERVICE` | `sudo`, `gdm-password`, `sddm` ya da `lightdm` için aç veya kapat |
 | `sima indicator enable\|disable` / `sima login-indicator enable\|disable` | Simge: masaüstü ve kilit ekranı / giriş ekranı |
+| `sima camera show` / `sima camera trust` | Sima'nın kabul ettiği kamerayı göster / şu ankini kabul et |
 
 `sima-setup` dışındaki bütün komutlar `sudo` ister. Ayarlar `/etc/sima/config.toml` dosyasındadır.
 
 ## Sorun giderme
 
+- **"Bu, yüzünün kaydedildiği kamera değil":** Kameran yeni ya da başka bir USB girişine takılı. `sudo sima camera trust` çalıştır.
 - **Beni tanımıyor:** `sudo sima doctor` son denemeleri ve nedenlerini gösterir. En çok işe yarayan, o anki ışıkta yeniden kayıt yapmaktır: `sudo sima enroll aksam`.
 - **Simge çıkmıyor:** Oturumu bir kez kapatıp aç, sonra `sudo sima doctor` çıktısındaki `indicator` satırına bak.
 - **Giriş ekranı bozuldu:** Ctrl+Alt+F3'e bas, şifrenle gir ve sırayla çalıştır: `sudo sima login-indicator disable`, `sudo sima pam disable gdm-password`, `sudo reboot`.
@@ -131,11 +134,22 @@ sudo sima posture off
 
 ## Değişiklikler
 
+**0.8.0**
+
+- **Güvenlik güncellemesi, lütfen kur.** Bütün kod incelendi, on zayıflık bulundu ve hepsi düzeltildi. Ayrıntılar: [güvenlik raporu](docs/SECURITY.tr.md).
+- Bir yerine rastgele iki baş dönüşü. Yanlış, eksik ya da iptal edilen dönüşten sonra şifre istenir.
+- Yüzün kamerana bağlandı. Güncellemeden sonra şifreni bir kez gir. Yeni kamera ya da USB girişi için: `sudo sima camera trust`.
+- Artık şifre olmadan hiçbir şey öğrenilmiyor, yavaşça uzayan sakal bile.
+- Gösterge kimin sorduğunu yazıyor, örneğin sudo.
+
 **0.7.0**
 
 - Projenin yeni adı sima-faceidforpc, çünkü artık yalnızca Linux'ta çalışmıyor.
 - Windows: iki yardımcı da ilk açılışta açık gelir; otomatik kilit 10, duruş uyarısı 5 dakikada bir. İkisi de pencereden kapatılabilir.
 - Windows: ilk açılışta Sima dik oturmanı ister ve o halini kaydeder. Seni göremezse sonra tekrar dener.
+
+<details>
+<summary>Önceki sürümler</summary>
 
 **0.6.0**
 
@@ -143,9 +157,6 @@ sudo sima posture off
 - Ubuntu 24.04, 26.04, 26.10 ve Debian 13 desteği geldi. Her değişiklik bunlarda ve Fedora 43 ile 44'te kurulup test edilir.
 - GNOME 51 desteği geldi, GNOME 50'deki bir hata düzeltildi.
 - Giriş ekranında yüz tanıma artık sistemin kendi kontrollerinden sonra çalışır, örneğin root girişinin engellenmesi.
-
-<details>
-<summary>Önceki sürümler</summary>
 
 **0.5.0**
 
@@ -188,7 +199,7 @@ Yüz verilerin dahil her şeyi siler.
 
 ## Güvenlik
 
-Hangi saldırıya karşı ne yapıldığı, Sima'nın nelere karşı **koruyamadığı** ve ölçülen değerler [docs/SECURITY.md](docs/SECURITY.md) dosyasında (İngilizce).
+Hangi saldırıya karşı ne yapıldığı, bulunan ve düzeltilen açıklar ve Sima'nın nelere karşı **koruyamadığı** [güvenlik raporunda](docs/SECURITY.tr.md).
 
 ## Lisanslar
 

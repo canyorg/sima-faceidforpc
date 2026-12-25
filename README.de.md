@@ -10,7 +10,7 @@
 
 In die Kamera schauen, den Kopf in die angesagte Richtung drehen, und `sudo`, der Sperrbildschirm oder der Anmeldebildschirm öffnet sich. Dein Passwort funktioniert immer weiter. Sima läuft vollständig auf deinem Rechner.
 
-> **Status: Alpha.** Eine gewöhnliche Kamera erreicht nicht die Sicherheit von Infrarotsystemen wie Face ID oder Windows Hello. Sima soll bequemer sein als dein Passwort, nicht stärker. Lies vorher die Seite zur [Sicherheit](docs/SECURITY.md) (Englisch).
+> **Status: Alpha.** Eine gewöhnliche Kamera erreicht nicht die Sicherheit von Infrarotsystemen wie Face ID oder Windows Hello. Sima soll bequemer sein als dein Passwort, nicht stärker. Lies vorher die Seite zur [Sicherheit](docs/SECURITY.de.md).
 
 ## Bildschirmfotos
 
@@ -27,7 +27,8 @@ Das sagt die Anzeige oben am Bildschirm:
 ## Funktionen
 
 - **Lernt dein verändertes Aussehen.** Machen neue Brille, Bart oder Frisur Sima unsicher, fragt es einmal nach dem Passwort. Stimmt es, merkt es sich dieses Aussehen.
-- **Verlangt eine zufällige Kopfdrehung.** Ein Foto, gedruckt oder auf dem Handy, kann das nicht. Bei falscher Richtung pausiert die Erkennung bis zur Passworteingabe.
+- **Verlangt zwei zufällige Kopfdrehungen.** Ein Foto, gedruckt oder auf dem Handy, kann das nicht. Ist eine Drehung falsch, fehlt sie oder brichst du ab, pausiert die Erkennung bis zur Passworteingabe.
+- **Nur mit deiner Kamera.** Dein Gesicht ist an die Kamera gebunden, mit der es aufgenommen wurde. Fremde Kameras und Fernzugriffe werden abgelehnt.
 - **Geführte Einrichtung.** Stillhalten, dann den Kopf von rechts nach links drehen, während sich der Ring füllt. Ein zweiter Scan erfasst die Brille.
 - **Anzeige auf dem Bildschirm.** Ein kleines Gesicht oben auf dem GNOME-Desktop und dem Sperrbildschirm sagt, was zu tun ist. Auf Wunsch auch auf dem Anmeldebildschirm.
 - **Sperrt, wenn du weggehst (optional).** Alle 20 Minuten, oder so oft du willst, prüft Sima, ob jemand da ist. Wenn nicht, zählt es 10 Sekunden herunter und sperrt den Bildschirm. Eine Mausbewegung bricht ab.
@@ -119,11 +120,13 @@ sudo sima posture off
 | `sima posture on [MIN]` / `off` / `now` | Haltungserinnerung, Standard 5 Minuten |
 | `sima pam enable\|disable SERVICE` | Für `sudo`, `gdm-password`, `sddm` oder `lightdm` ein- oder ausschalten |
 | `sima indicator enable\|disable` / `sima login-indicator enable\|disable` | Anzeige auf Desktop und Sperrbildschirm / auf dem Anmeldebildschirm |
+| `sima camera show` / `sima camera trust` | Zeigt die akzeptierte Kamera / akzeptiert die aktuelle |
 
 Alle Befehle außer `sima-setup` brauchen `sudo`. Die Einstellungen stehen in `/etc/sima/config.toml`.
 
 ## Problemlösung
 
+- **"Das ist nicht die Kamera, mit der dein Gesicht aufgenommen wurde":** Die Kamera ist neu oder steckt in einem anderen USB-Anschluss. Führe `sudo sima camera trust` aus.
 - **Ich werde nicht erkannt:** `sudo sima doctor` zeigt die letzten Versuche und den Grund. Am meisten hilft eine neue Aufnahme im aktuellen Licht: `sudo sima enroll abend`.
 - **Keine Anzeige:** Einmal ab- und anmelden, dann die Zeile `indicator` in `sudo sima doctor` ansehen.
 - **Der Anmeldebildschirm ist defekt:** Strg+Alt+F3 drücken, mit Passwort anmelden und nacheinander ausführen: `sudo sima login-indicator disable`, `sudo sima pam disable gdm-password`, `sudo reboot`.
@@ -131,11 +134,22 @@ Alle Befehle außer `sima-setup` brauchen `sudo`. Die Einstellungen stehen in `/
 
 ## Änderungen
 
+**0.8.0**
+
+- **Sicherheitsupdate, bitte installieren.** Eine Prüfung des gesamten Codes fand zehn Schwachstellen. Alle sind behoben. Details: [Sicherheitsbericht](docs/SECURITY.de.md).
+- Zwei zufällige Kopfdrehungen statt einer. Nach einer falschen, fehlenden oder abgebrochenen Drehung wird das Passwort verlangt.
+- Dein Gesicht ist an deine Kamera gebunden. Gib nach dem Update einmal dein Passwort ein. Bei neuer Kamera oder anderem USB-Anschluss: `sudo sima camera trust`.
+- Ohne Passwort wird nichts mehr gelernt, auch kein langsam wachsender Bart.
+- Die Anzeige sagt, wer fragt, zum Beispiel sudo.
+
 **0.7.0**
 
 - Das Projekt heißt jetzt sima-faceidforpc, weil es nicht mehr nur unter Linux läuft.
 - Windows: Beide Helfer sind ab dem ersten Start an, automatisches Sperren alle 10 Minuten und Haltungserinnerung alle 5. Beides lässt sich im Fenster ausschalten.
 - Windows: Beim ersten Start bittet Sima dich, gerade zu sitzen, und merkt sich diese Haltung. Sieht es dich nicht, versucht es das später erneut.
+
+<details>
+<summary>Frühere Versionen</summary>
 
 **0.6.0**
 
@@ -143,9 +157,6 @@ Alle Befehle außer `sima-setup` brauchen `sudo`. Die Einstellungen stehen in `/
 - Ubuntu 24.04, 26.04 und 26.10 sowie Debian 13 werden unterstützt. Jede Änderung wird dort und auf Fedora 43 und 44 installiert und getestet.
 - GNOME 51 wird unterstützt, ein Fehler unter GNOME 50 ist behoben.
 - Auf dem Anmeldebildschirm kommt die Gesichtserkennung jetzt nach den Prüfungen des Systems, etwa der Sperre für root.
-
-<details>
-<summary>Frühere Versionen</summary>
 
 **0.5.0**
 
@@ -188,7 +199,7 @@ Entfernt alles, auch deine Gesichtsdaten.
 
 ## Sicherheit
 
-Wie Angriffe abgewehrt werden, wovor Sima **nicht** schützt und die gemessenen Werte stehen in [docs/SECURITY.md](docs/SECURITY.md) (Englisch).
+Wie Angriffe abgewehrt werden, was gefunden und behoben wurde und wovor Sima **nicht** schützt: [Sicherheitsbericht](docs/SECURITY.de.md).
 
 ## Lizenzen
 

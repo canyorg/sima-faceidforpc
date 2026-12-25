@@ -27,7 +27,8 @@ What the indicator at the top of the screen says:
 ## Features
 
 - **Learns your changing looks.** If new glasses, a beard or a haircut make it unsure, it asks for your password once. When the password is right, it remembers that look.
-- **Asks for a random head turn.** A photo, printed or on a phone, cannot do that. Turning the wrong way pauses face unlock until you use your password.
+- **Asks for two random head turns.** A photo, printed or on a phone, cannot do that. If a turn is wrong, missing or cancelled, face unlock pauses until you use your password.
+- **Works with your camera only.** Your face is tied to the camera it was recorded with. A camera someone else plugs in is refused, and so are remote logins.
 - **Guided setup.** Hold still, then turn your head from right to left while the ring fills up. A second scan covers glasses.
 - **On-screen indicator.** A small face at the top of the GNOME desktop and lock screen tells you what to do. It can be added to the login screen.
 - **Locks when you walk away (optional).** Every 20 minutes, or as often as you like, Sima checks whether anyone is there. If not, it counts down 10 seconds and locks the screen. Moving the mouse stops it.
@@ -119,11 +120,13 @@ sudo sima posture off
 | `sima posture on [MIN]` / `off` / `now` | Posture reminder, default 5 minutes |
 | `sima pam enable\|disable SERVICE` | Turn face unlock on or off for `sudo`, `gdm-password`, `sddm` or `lightdm` |
 | `sima indicator enable\|disable` / `sima login-indicator enable\|disable` | Indicator on the desktop and lock screen / on the login screen |
+| `sima camera show` / `sima camera trust` | Show the camera Sima accepts / accept the current one |
 
 All commands except `sima-setup` need `sudo`. Settings are in `/etc/sima/config.toml`.
 
 ## Troubleshooting
 
+- **"This is not the camera your face was recorded with":** You have a new camera or used another USB socket. Run `sudo sima camera trust`.
 - **It does not recognize me:** `sudo sima doctor` shows the latest attempts and why they failed. Recording yourself again in the current light helps most: `sudo sima enroll evening`.
 - **No indicator:** Log out and in once, then look at the indicator line in `sudo sima doctor`.
 - **The login screen is broken:** Press Ctrl+Alt+F3, log in with your password and run `sudo sima login-indicator disable`, `sudo sima pam disable gdm-password` and `sudo reboot`.
@@ -131,11 +134,22 @@ All commands except `sima-setup` need `sudo`. Settings are in `/etc/sima/config.
 
 ## Changes
 
+**0.8.0**
+
+- **Security update, please install.** A review of the whole code found ten weaknesses. All are fixed. Details: [security report](docs/SECURITY.md).
+- Two random head turns instead of one. A turn that is wrong, missing or cancelled asks for the password.
+- Your face is tied to your camera. After the update, enter your password once. For a new camera or USB socket: `sudo sima camera trust`.
+- Nothing is learned without the password any more, not even a slowly growing beard.
+- The indicator says who is asking, for example sudo.
+
 **0.7.0**
 
 - The project is now called sima-faceidforpc, because it runs on more than Linux.
 - Windows: both helpers are on from the first start, automatic locking every 10 minutes and the posture reminder every 5. Both can be switched off in the window.
 - Windows: on the first start Sima asks you to sit upright and saves that position. If it cannot see you, it tries again later.
+
+<details>
+<summary>Earlier versions</summary>
 
 **0.6.0**
 
@@ -143,9 +157,6 @@ All commands except `sima-setup` need `sudo`. Settings are in `/etc/sima/config.
 - Ubuntu 24.04, 26.04 and 26.10 and Debian 13 are supported. Every change is installed and tested on these and on Fedora 43 and 44.
 - GNOME 51 is supported, and an error on GNOME 50 is fixed.
 - On the login screen, face unlock now comes after the system's own checks, such as no login for root.
-
-<details>
-<summary>Earlier versions</summary>
 
 **0.5.0**
 
@@ -188,7 +199,7 @@ Removes everything, including your face data.
 
 ## Security
 
-How attacks are handled, what Sima does **not** protect against and the measured numbers are in [docs/SECURITY.md](docs/SECURITY.md) (English).
+How attacks are handled, what was found and fixed, and what Sima does **not** protect against: [security report](docs/SECURITY.md).
 
 ## Licenses
 
