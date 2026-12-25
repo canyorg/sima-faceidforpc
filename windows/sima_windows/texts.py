@@ -7,7 +7,8 @@ TEXT = {
         "away": "Lock the screen when I walk away",
         "away_sub": "If nobody is there, the screen locks after a 10 second countdown.",
         "posture": "Remind me to sit up straight",
-        "posture_sub": "Sit upright when Sima asks you to. Switch off and on to save a new position.",
+        "posture_sub": "Sit upright when Sima asks you to. Switch off and on to save a new "
+                       "position.",
         "every": "Check every", "minutes": "minutes", "try": "Try now",
         "autostart": "Start with Windows", "camera": "Camera",
         "tray": "Sima keeps running next to the clock.",
