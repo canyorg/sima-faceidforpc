@@ -45,6 +45,7 @@ sima pam enable sudo
 cat /etc/pam.d/sudo
 as_demo "sudo -k; printf 'bad\nbad\nbad\n' | sudo -S id"
 grep -q 'uid=0' /tmp/last && fail "wrong password accepted"
+sleep 1; journalctl -u sima --no-pager | tail -20 | cut -c1-300
 state | grep -q ready && fail "wrong password counted as confirmed"
 as_demo "sudo -k; printf 'pw12345\n' | sudo -S id"
 grep -q 'uid=0' /tmp/last || fail "right password refused"

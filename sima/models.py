@@ -64,7 +64,6 @@ def fetch(name: str, directory: Path) -> bool:
                 out.write(chunk)
         if digest.hexdigest() != m.sha256:
             raise ModelError(f"{name}: downloaded file failed its SHA-256 check")
-        os.chmod(tmp, 0o644)
         os.replace(tmp, dest)
     except BaseException:
         os.unlink(tmp)

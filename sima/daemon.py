@@ -593,8 +593,8 @@ class Daemon:
         try:
             with conn:
                 self.handle(Client(conn))
-        except (OSError, UnicodeDecodeError):
-            pass
+        except (BrokenPipeError, ConnectionResetError, TimeoutError, UnicodeDecodeError):
+            pass  # hung up, or not talking our language
         except Exception:
             log.exception("request failed")  # the client sees EOF, which means no
         finally:
