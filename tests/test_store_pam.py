@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 
-from sima import pamconf
+from sima import cli, pamconf
 from sima.store import Lockout, Profile, Store, StoreError, Template
 
 V = np.full(512, 512 ** -0.5, np.float32)
@@ -63,3 +63,20 @@ def test_debian_includes():
     lines = pamconf.add("#%PAM-1.0\n@include common-auth\n@include common-account\n").splitlines()
     assert lines[1:] == [pamconf.AUTH, "@include common-auth",
                          pamconf.ACCOUNT, "@include common-account"]
+
+
+def test_login_indicator_keeps_the_stock_profile(tmp_path):
+    stock, dconf = tmp_path / "stock", tmp_path / "dconf"
+    keys, profile = dconf / "db/gdm.d/90-sima", dconf / "profile/gdm"
+    stock.write_text("user-db:user\nsystem-db:gdm\nfile-db:/x\n")
+    cli.set_login_indicator(True, dconf, stock)
+    assert keys.exists() and not profile.exists()
+    stock.write_text("user-db:user\nfile-db:/x\n")
+    cli.set_login_indicator(True, dconf, stock)
+    assert profile.read_text() == cli.MARK + "user-db:user\nsystem-db:gdm\nfile-db:/x\n"
+    cli.set_login_indicator(False, dconf, stock)
+    assert not keys.exists() and not profile.exists()
+    profile.write_text("user-db:user\n")
+    with pytest.raises(ValueError):
+        cli.set_login_indicator(True, dconf, stock)
+    assert profile.read_text() == "user-db:user\n"

@@ -5,3 +5,6 @@
 (typeattributeset cil_gen_require var_run_t)
 (allow xdm_t unconfined_service_t (unix_stream_socket (connectto)))
 (allow xdm_t var_run_t (sock_file (getattr write)))
+; The indicator on the login screen reads and watches /run/sima/ui/login.
+(allow xdm_t var_run_t (dir (getattr open read search watch)))
+(allow xdm_t var_run_t (file (getattr open read)))

@@ -5,6 +5,7 @@ import argparse
 import os
 import pwd
 import socket
+import subprocess
 import sys
 from pathlib import Path
 
@@ -54,6 +55,47 @@ def ui_helper() -> None:
                 print(last, end="", flush=True)
             if last.strip() not in ("OK", "NO"):
                 print("NO", flush=True)
+
+
+EXTENSION = "sima@canyorg.github.io"
+DCONF = Path("/etc/dconf")
+STOCK_PROFILE = Path("/usr/share/dconf/profile/gdm")
+MARK = "# Written by sima. Same as the stock profile plus system-db:gdm.\n"
+
+
+def set_login_indicator(enable: bool, dconf: Path = DCONF, stock: Path = STOCK_PROFILE) -> None:
+    """Turn the indicator on or off for GDM, which has its own dconf database.
+
+    A dconf profile that misses an entry can leave GDM without a login screen,
+    so the stock profile is used as it is whenever it reads the gdm database.
+    Otherwise it is copied with that one line added.
+    """
+    keys, profile = dconf / "db/gdm.d/90-sima", dconf / "profile/gdm"
+    if not enable:
+        keys.unlink(missing_ok=True)
+        if profile.exists() and profile.read_text().startswith(MARK):
+            profile.unlink()
+        return
+    for other in keys.parent.glob("*"):
+        if other != keys and other.is_file() and "enabled-extensions" in other.read_text():
+            raise ValueError(f"{other} already sets enabled-extensions. Add '{EXTENSION}' "
+                             "there, then run: sudo dconf update")
+    active = profile if profile.exists() else stock
+    if not active.exists():
+        raise ValueError("GDM's dconf profile was not found")
+    lines = active.read_text().splitlines()
+    if "system-db:gdm" not in lines:
+        if active == profile:
+            raise ValueError(f"{profile} was customized. Add the line 'system-db:gdm' to it first")
+        at = next((i + 1 for i, x in enumerate(lines) if x.startswith("user-db:")), 0)
+        lines.insert(at, "system-db:gdm")
+        profile.parent.mkdir(parents=True, exist_ok=True)
+        profile.write_text(MARK + "\n".join(lines) + "\n")
+        profile.chmod(0o644)
+    keys.parent.mkdir(parents=True, exist_ok=True)
+    keys.write_text(f"[org/gnome/shell]\nenabled-extensions=['{EXTENSION}']\n"
+                    "disable-user-extensions=false\n")
+    keys.chmod(0o644)
 
 
 def doctor() -> bool:
@@ -113,6 +155,8 @@ def main() -> None:
     c = sub.add_parser("pam", help="turn face unlock on or off for a service")
     c.add_argument("action", choices=("enable", "disable"))
     c.add_argument("service", nargs="+", choices=pamconf.ALLOWED)
+    i = sub.add_parser("login-indicator", help="show the indicator on the GDM login screen")
+    i.add_argument("action", choices=("enable", "disable"))
     a = p.parse_args()
 
     if os.geteuid() != 0:
@@ -125,6 +169,14 @@ def main() -> None:
             fresh = models.fetch(name, Path(cfg.model_dir))
             print(f"{name:<10} {'downloaded' if fresh else 'already present'}  "
                   f"[{models.MODELS[name].license}]")
+        return
+    if a.cmd == "login-indicator":
+        try:
+            set_login_indicator(a.action == "enable")
+            subprocess.run(["/usr/bin/dconf", "update"], check=True)
+        except (OSError, ValueError, subprocess.CalledProcessError) as e:
+            sys.exit(f"Not changed: {e}" if isinstance(e, ValueError) else str(e))
+        print(f"Login screen indicator {a.action}d. Takes effect at the next login screen.")
         return
     if a.cmd == "pam":
         for service in a.service:

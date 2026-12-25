@@ -60,6 +60,14 @@ def is_remote(pid: int) -> bool:
         return False
 
 
+def from_gdm(pid: int) -> bool:
+    """Whether GDM is asking. Only decides where the indicator is shown."""
+    try:
+        return Path(f"/proc/{pid}/comm").read_text().startswith("gdm-session")
+    except OSError:
+        return False
+
+
 class Client:
     def __init__(self, conn: socket.socket):
         self.conn = conn
@@ -136,13 +144,15 @@ class Daemon:
             blocked = self.lockout.reason(user)
         if not profile.enrolled or is_remote(client.pid):
             return client.send("NO")
-        if blocked:
-            client.say(self.text(blocked))
-            return client.send("NO " + self._issue(user, None))
+        login = from_gdm(client.pid)
 
         def tell(key: str) -> None:
-            self.status.show(user, key, self.text(key))
+            self.status.show(user, key, self.text(key), login)
             client.say(self.text(key))
+
+        if blocked:
+            tell(blocked)
+            return client.send("NO " + self._issue(user, None))
 
         tell("look")
         frames = self._frames(client)
@@ -152,7 +162,7 @@ class Daemon:
             log.warning("%s", e)
             r = engine.Result(False, "camera")
         except (engine.Cancelled, OSError):
-            self.status.show(user, "cancelled", "")
+            self.status.show(user, "cancelled", "", login)
             return None
         finally:
             frames.close()
@@ -164,7 +174,7 @@ class Daemon:
                 self.lockout.succeeded(user)
                 if r.template is not None and r.template.label == "learned":
                     self._touch(user, r.template)
-                self.status.show(user, "ok", self.text("ok"))
+                self.status.show(user, "ok", self.text("ok"), login)
                 return client.send("OK")
             if r.counts:
                 self.lockout.failed(user, r.lock)

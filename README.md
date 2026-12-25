@@ -58,7 +58,7 @@ Settings are in `/etc/sima/config.toml`. Logs: `journalctl -u sima`.
 
 ## Good to know
 
-- The indicator is not shown on the login screen after a boot. The password is needed there anyway.
+- The indicator on the GDM login screen is separate: `sudo sima login-indicator enable`. After a boot the login screen still asks for the password first.
 - Face login does not unlock the GNOME keyring, because there is no password to unlock it with. The password after each boot takes care of that.
 - KDE's lock screen does not run as root and is not supported.
 - Face unlock is refused in SSH and other remote sessions.

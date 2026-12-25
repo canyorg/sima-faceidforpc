@@ -24,16 +24,32 @@ class Status:
         self._dir.mkdir(mode=0o755, exist_ok=True)
         self._dir.chmod(0o755)
 
-    def show(self, user: str, key: str, text: str) -> None:
+    def show(self, user: str, key: str, text: str, login: bool = False) -> None:
+        """`login` also publishes to the login screen, which runs as another user.
+
+        That copy is world-readable. It names nobody and says only what the
+        login screen shows to anyone standing in front of it.
+        """
         state = ICONS.get(key, "scan" if key in SCANNING else "fail")
         try:
             uid = pwd.getpwnam(user).pw_uid
-            fd, tmp = tempfile.mkstemp(dir=self._dir)
-            with os.fdopen(fd, "w") as f:
-                json.dump({"state": state, "text": text, "time": time.monotonic()}, f)
-                f.flush()
-                os.fchmod(f.fileno(), 0o400)
-                os.fchown(f.fileno(), uid, -1)
-            os.replace(tmp, self._dir / str(uid))
+            line = json.dumps({"state": state, "text": text, "time": time.monotonic()})
+            self._write(str(uid), line, 0o400, uid)
+            if login:
+                self._write("login", line, 0o444, None)
         except (KeyError, OSError) as e:
             log.warning("indicator: %s", e)  # cosmetic, never fail a login over it
+
+    def _write(self, name: str, line: str, mode: int, owner: int | None) -> None:
+        fd, tmp = tempfile.mkstemp(dir=self._dir)
+        try:
+            with os.fdopen(fd, "w") as f:
+                f.write(line)
+                f.flush()
+                os.fchmod(f.fileno(), mode)
+                if owner is not None:
+                    os.fchown(f.fileno(), owner, -1)
+            os.replace(tmp, self._dir / name)
+        except BaseException:
+            os.unlink(tmp)
+            raise

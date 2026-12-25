@@ -9,6 +9,7 @@ for f in /etc/pam.d/*; do
         sima pam disable "$(basename "$f")" || { echo "Edit $f by hand, then retry."; exit 1; }
     fi
 done
+sima login-indicator disable
 systemctl disable --now sima
 rm -f /etc/systemd/system/sima.service
 systemctl daemon-reload

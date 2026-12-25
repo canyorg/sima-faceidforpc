@@ -1,5 +1,5 @@
-// Shows what the sima daemon is doing at the top of the screen, on the desktop
-// and on the lock screen. Display only: it cannot unlock anything.
+// Shows what the sima daemon is doing at the top of the screen, on the desktop,
+// the lock screen and the login screen. Display only: it cannot unlock anything.
 
 import Clutter from 'gi://Clutter';
 import Gio from 'gi://Gio';
@@ -17,7 +17,8 @@ const GIVE_UP_AFTER = 20000;                // if the daemon dies mid-scan
 
 export default class SimaExtension extends Extension {
     enable() {
-        this._path = GLib.build_filenamev(['/run/sima/ui', `${new Gio.Credentials().get_unix_user()}`]);
+        const name = Main.sessionMode.isGreeter ? 'login' : `${new Gio.Credentials().get_unix_user()}`;
+        this._path = GLib.build_filenamev(['/run/sima/ui', name]);
         this._seen = 0;
         this._state = 'scan';
         this._since = 0;
@@ -74,7 +75,7 @@ export default class SimaExtension extends Extension {
             return;
         this._pill.set_position(
             Math.round(monitor.x + (monitor.width - this._pill.width) / 2),
-            monitor.y + Main.panel.height + 10);
+            monitor.y + Main.panel.height + 24);
     }
 
     _read() {
