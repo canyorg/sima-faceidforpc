@@ -1,0 +1,50 @@
+name: Windows
+on:
+  push:
+    branches: [main]
+    paths: ["windows/**", "sima/**", ".github/workflows/windows.yml"]
+    tags: ["v*"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: windows/build.ps1
+        shell: pwsh
+      - name: Run the program on a real desktop
+        shell: pwsh
+        run: |
+          curl.exe -sfL -o clip.mp4 https://raw.githubusercontent.com/intel-iot-devkit/sample-videos/master/head-pose-face-detection-female.mp4
+          $p = Start-Process windows/dist/Sima.exe -ArgumentList "--selftest","out","clip.mp4" -PassThru -Wait
+          Get-Content out/log.txt -Encoding utf8
+          if ($p.ExitCode) { exit 1 }
+          (Get-FileHash windows/dist/Sima.exe -Algorithm SHA256).Hash.ToLower() + "  Sima.exe" | Set-Content windows/dist/Sima.exe.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: windows-screens
+          path: out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sima-windows
+          path: windows/dist
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Sima-windows
+      - run: gh release create "$GITHUB_REF_NAME" Sima.exe Sima.exe.sha256 --repo "$GITHUB_REPOSITORY" --title "Sima $GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

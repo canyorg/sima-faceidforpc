@@ -15,7 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from .config import Config
-from .store import USER_RE, write_atomic
+from .files import USER_RE, write_atomic
 from .vision import Face
 
 FRAMES = 8

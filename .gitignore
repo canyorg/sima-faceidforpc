@@ -7,3 +7,5 @@ __pycache__/
 *.onnx
 *.face
 *.mp4
+windows/build/
+windows/dist/

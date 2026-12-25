@@ -26,9 +26,9 @@ jobs:
           printf 'FROM %s\nRUN %s\nRUN systemctl mask gdm gdm3 systemd-logind.service || true; systemctl set-default multi-user.target\nCMD ["/sbin/init"]\n' "${{ matrix.image }}" "$SETUP" | docker build -q -t machine -
       - name: Install, use and uninstall
         run: |
-          docker run -d --name m --privileged --tmpfs /run --tmpfs /tmp -v "$PWD:/src" machine
+          docker run -d --name machine --privileged --tmpfs /run:exec --tmpfs /tmp:exec -v "$PWD:/src" machine
           sleep 8
-          docker exec m bash -c 'cp -r /src /root/sima && /root/sima/tests/distro.sh /src/out'
+          docker exec machine bash -c 'cp -r /src /root/sima && /root/sima/tests/distro.sh /src/out'
       - uses: actions/upload-artifact@v4
         if: always()
         with:

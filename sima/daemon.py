@@ -32,9 +32,10 @@ import numpy as np
 
 from . import config, engine, posture
 from .camera import Camera, CameraError
+from .files import USER_RE, write_atomic
 from .messages import Messages
 from .status import Status
-from .store import USER_RE, Lockout, Store, StoreError, Template, load_key, write_atomic
+from .store import Lockout, Store, StoreError, Template, load_key
 
 log = logging.getLogger("simad")
 TOKEN_LIFETIME = 180.0

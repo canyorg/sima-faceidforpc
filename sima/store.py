@@ -4,8 +4,6 @@ from __future__ import annotations
 import base64
 import json
 import os
-import re
-import tempfile
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,7 +12,8 @@ import numpy as np
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-USER_RE = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}\$?")
+from .files import USER_RE, write_atomic
+
 MAGIC = b"SIMA1"
 
 
@@ -31,19 +30,6 @@ def load_key() -> bytes:
     if len(key) != 32:
         raise StoreError("the template key must be 32 bytes")
     return key
-
-
-def write_atomic(path: Path, blob: bytes) -> None:
-    fd, tmp = tempfile.mkstemp(dir=path.parent)  # created 0600
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(blob)
-            f.flush()
-            os.fsync(f.fileno())
-        os.replace(tmp, path)
-    except BaseException:
-        os.unlink(tmp)
-        raise
 
 
 @dataclass

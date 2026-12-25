@@ -11,7 +11,6 @@ from pathlib import Path
 
 import cv2
 import numpy as np
-import onnxruntime as ort
 
 from .models import MODELS, ModelError
 
@@ -94,7 +93,9 @@ def _load(directory: Path, name: str) -> bytes:
     return blob
 
 
-def _session(blob: bytes, threads: int) -> ort.InferenceSession:
+def _session(blob: bytes, threads: int):
+    import onnxruntime as ort  # not needed for detection alone
+
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = threads
     opts.inter_op_num_threads = 1
@@ -104,17 +105,13 @@ def _session(blob: bytes, threads: int) -> ort.InferenceSession:
     return ort.InferenceSession(blob, opts, providers=["CPUExecutionProvider"])
 
 
-class Vision:
-    def __init__(self, model_dir: str | Path, recognizer: str, threads: int = 4):
-        d = Path(model_dir)
-        self.recognizer = recognizer
-        blob = np.frombuffer(_load(d, "yunet"), np.uint8)
+class Detector:
+    """Finds faces. All the helpers need."""
+
+    def __init__(self, model_dir: str | Path):
+        blob = np.frombuffer(_load(Path(model_dir), "yunet"), np.uint8)
         self._det = cv2.FaceDetectorYN.create(
             "onnx", blob, np.empty(0, np.uint8), (320, 320), 0.7, 0.3, 50)
-        self._rec = _session(_load(d, recognizer), threads)
-        self._rec_in = self._rec.get_inputs()[0].name
-        self._fas = [(_session(_load(d, n), threads), s)
-                     for n, s in (("fas_v2", 2.7), ("fas_v1se", 4.0))]
 
     def detect(self, image: np.ndarray, max_width: int = 640) -> list[Face]:
         """All faces, largest first."""
@@ -128,6 +125,19 @@ class Vision:
             r = r.astype(np.float64)
             faces.append(Face(tuple(r[:4] / scale), r[4:14].reshape(5, 2) / scale, float(r[14])))
         return sorted(faces, key=lambda f: -f.box[2] * f.box[3])
+
+
+class Vision(Detector):
+    """Finds, recognizes and checks faces."""
+
+    def __init__(self, model_dir: str | Path, recognizer: str, threads: int = 4):
+        super().__init__(model_dir)
+        d = Path(model_dir)
+        self.recognizer = recognizer
+        self._rec = _session(_load(d, recognizer), threads)
+        self._rec_in = self._rec.get_inputs()[0].name
+        self._fas = [(_session(_load(d, n), threads), s)
+                     for n, s in (("fas_v2", 2.7), ("fas_v1se", 4.0))]
 
     def embed(self, crop: np.ndarray) -> np.ndarray:
         rgb = cv2.cvtColor(normalize_light(crop), cv2.COLOR_BGR2RGB).astype(np.float32)
