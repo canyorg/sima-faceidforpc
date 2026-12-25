@@ -25,8 +25,8 @@ def test_reminder():
 def test_settings(tmp_path):
     path = tmp_path / "a" / "settings.json"
     s = Settings.load(path)
-    assert not s.away_on and not s.posture_on and s.away_minutes == 20
-    s.away_on, s.upright = True, Pose(0.4, 0.3, 1.0)
+    assert (s.away_on, s.away_minutes, s.posture_on, s.posture_minutes) == (True, 10, True, 5)
+    s.away_on, s.upright = False, Pose(0.4, 0.3, 1.0)
     s.save(path)
     assert Settings.load(path) == s
     path.write_text("broken")

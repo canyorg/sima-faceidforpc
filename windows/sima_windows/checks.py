@@ -12,9 +12,9 @@ from sima.posture import Pose
 
 @dataclass
 class Settings:
-    away_on: bool = False
-    away_minutes: int = 20
-    posture_on: bool = False
+    away_on: bool = True
+    away_minutes: int = 10
+    posture_on: bool = True
     posture_minutes: int = 5
     upright: Pose | None = None
     camera: int = 0

@@ -1,6 +1,6 @@
 <p align="center"><img src="ui/io.github.canyorg.Sima.svg" width="96" alt=""></p>
-<h1 align="center">Sima - faceidforlinux</h1>
-<p align="center">Face unlock for Linux with an ordinary webcam.</p>
+<h1 align="center">Sima - faceidforpc</h1>
+<p align="center">Face unlock for Linux with an ordinary webcam. Automatic locking and posture reminder for Linux and Windows.</p>
 
 <div align="center">
 
@@ -48,7 +48,7 @@ What the indicator at the top of the screen says:
 **1.** Install. This downloads about 200 MB and does not change your login:
 
 ```bash
-git clone https://github.com/canyorg/sima-faceidforlinux sima
+git clone https://github.com/canyorg/sima-faceidforpc sima
 cd sima
 sudo ./install.sh
 ```
@@ -81,9 +81,9 @@ sudo sima login-indicator enable
 
 ## Windows
 
-The Windows version locks the screen when you walk away and reminds you to sit up straight. Both are off at first.
+The Windows version locks the screen, like Windows+L, when nobody has been there at a check (every 10 minutes), and reminds you to sit up straight (every 5 minutes). Both are **on** from the first start and can be switched off or changed in the window. The camera light goes on for about two seconds at each check. Nothing is recorded.
 
-[Download Sima.exe](https://github.com/canyorg/sima-faceidforlinux/releases/latest) and run it. It needs no installation. The file is not signed, so Windows shows a warning the first time.
+[Download Sima.exe](https://github.com/canyorg/sima-faceidforpc/releases/latest) and run it. It needs no installation. The file is not signed, so Windows shows a warning the first time.
 
 **It does not sign you in with your face.** For that, Windows needs your stored password inside its sign-in screen, which is not safe with an ordinary webcam. Use Windows Hello instead. Details: [windows/README.md](windows/README.md).
 
@@ -91,7 +91,7 @@ The Windows version locks the screen when you walk away and reminds you to sit u
 
 ## Automatic locking and posture reminder
 
-Both are **off** until you switch them on, in the Sima window or in the terminal:
+On Linux both are **off** until you switch them on, in the Sima window or in the terminal:
 
 ```bash
 sudo sima away on 20
@@ -128,6 +128,55 @@ All commands except `sima-setup` need `sudo`. Settings are in `/etc/sima/config.
 - **No indicator:** Log out and in once, then look at the indicator line in `sudo sima doctor`.
 - **The login screen is broken:** Press Ctrl+Alt+F3, log in with your password and run `sudo sima login-indicator disable`, `sudo sima pam disable gdm-password` and `sudo reboot`.
 - **Chrome or Wi-Fi asks for a password:** Face unlock cannot open the GNOME keyring. Logging in with the password once does.
+
+## Changes
+
+**0.7.0**
+
+- The project is now called sima-faceidforpc, because it runs on more than Linux.
+- Windows: both helpers are on from the first start, automatic locking every 10 minutes and the posture reminder every 5. Both can be switched off in the window.
+- Windows: on the first start Sima asks you to sit upright and saves that position. If it cannot see you, it tries again later.
+
+**0.6.0**
+
+- New: Sima for Windows, one file without installation, with automatic locking and posture reminder.
+- Ubuntu 24.04, 26.04 and 26.10 and Debian 13 are supported. Every change is installed and tested on these and on Fedora 43 and 44.
+- GNOME 51 is supported, and an error on GNOME 50 is fixed.
+- On the login screen, face unlock now comes after the system's own checks, such as no login for root.
+
+<details>
+<summary>Earlier versions</summary>
+
+**0.5.0**
+
+- New: locks the screen when nobody is there, after a 10 second countdown that any mouse movement stops.
+- New: the Sima window with all settings in one place.
+- Russian added, and this page in four languages with its own screenshots.
+
+**0.4.0**
+
+- New: posture reminder. It saves how you sit when upright and tells you when you slump, lean in or tilt your head.
+
+**0.3.0**
+
+- Recognizes you more easily: lower threshold (0.38 instead of 0.42), more time (6 seconds instead of 4) and a smaller head turn.
+- Pauses after five failures instead of three.
+- Follows gradual changes such as a growing beard by itself.
+- `sima doctor` also shows the indicator and the latest attempts with their reasons.
+
+**0.2.0**
+
+- Guided setup: hold still, then turn your head from right to left while a ring fills up.
+- On-screen indicator with a green face, on the desktop, the lock screen and, if you like, the login screen.
+- Hints while scanning, such as hold still, move closer or take off your glasses.
+
+**0.1.0**
+
+- First version: face unlock for `sudo`, the lock screen and the login screen, as a replacement for Howdy.
+- Learns a changed look after the right password and asks for a random head turn against photos.
+- Encrypted face data, a separate protected service, password first after a restart.
+
+</details>
 
 ## Uninstall
 

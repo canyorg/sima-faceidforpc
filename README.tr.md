@@ -1,6 +1,6 @@
 <p align="center"><img src="ui/io.github.canyorg.Sima.svg" width="96" alt=""></p>
-<h1 align="center">Sima - faceidforlinux</h1>
-<p align="center">Sıradan bir web kamerasıyla Linux için yüz tanıma.</p>
+<h1 align="center">Sima - faceidforpc</h1>
+<p align="center">Sıradan bir web kamerasıyla Linux için yüz tanıma. Linux ve Windows için otomatik kilit ve duruş uyarısı.</p>
 
 <div align="center">
 
@@ -48,7 +48,7 @@ Ekranın üstündeki simgenin söyledikleri:
 **1.** Kur. Yaklaşık 200 MB indirir ve giriş ayarlarına dokunmaz:
 
 ```bash
-git clone https://github.com/canyorg/sima-faceidforlinux sima
+git clone https://github.com/canyorg/sima-faceidforpc sima
 cd sima
 sudo ./install.sh
 ```
@@ -81,9 +81,9 @@ sudo sima login-indicator enable
 
 ## Windows
 
-Windows sürümü sen uzaklaşınca ekranı kilitler ve dik oturmanı hatırlatır. İkisi de kapalı gelir.
+Windows sürümü 10 dakikada bir bakar, kimse yoksa ekranı Windows+L gibi kilitler. 5 dakikada bir de duruşuna bakıp dik oturmanı hatırlatır. İkisi de ilk açılışta **açık** gelir; pencereden kapatabilir ya da süresini değiştirebilirsin. Her kontrolde kameranın ışığı yaklaşık iki saniye yanar. Hiçbir şey kaydedilmez.
 
-[Sima.exe dosyasını indir](https://github.com/canyorg/sima-faceidforlinux/releases/latest) ve çalıştır. Kurulum gerekmez. Dosya imzalı olmadığı için Windows ilk seferde uyarır.
+[Sima.exe dosyasını indir](https://github.com/canyorg/sima-faceidforpc/releases/latest) ve çalıştır. Kurulum gerekmez. Dosya imzalı olmadığı için Windows ilk seferde uyarır.
 
 **Yüzle Windows oturumu açmaz.** Bunun için şifrenin saklanıp Windows giriş ekranına verilmesi gerekir; sıradan bir kamerayla bu güvenli değildir. Onun yerine Windows Hello kullan. Ayrıntılar: [windows/README.md](windows/README.md) (İngilizce).
 
@@ -91,7 +91,7 @@ Windows sürümü sen uzaklaşınca ekranı kilitler ve dik oturmanı hatırlat�
 
 ## Otomatik kilit ve duruş uyarısı
 
-İkisi de sen açana kadar **kapalıdır**. Sima penceresinden ya da terminalden açılır:
+Linux'ta ikisi de sen açana kadar **kapalıdır**. Sima penceresinden ya da terminalden açılır:
 
 ```bash
 sudo sima away on 20
@@ -128,6 +128,55 @@ sudo sima posture off
 - **Simge çıkmıyor:** Oturumu bir kez kapatıp aç, sonra `sudo sima doctor` çıktısındaki `indicator` satırına bak.
 - **Giriş ekranı bozuldu:** Ctrl+Alt+F3'e bas, şifrenle gir ve sırayla çalıştır: `sudo sima login-indicator disable`, `sudo sima pam disable gdm-password`, `sudo reboot`.
 - **Chrome ya da Wi-Fi parola soruyor:** Yüz tanıma GNOME anahtarlığını açamaz. Bir kez şifreyle giriş yapınca açılır.
+
+## Değişiklikler
+
+**0.7.0**
+
+- Projenin yeni adı sima-faceidforpc, çünkü artık yalnızca Linux'ta çalışmıyor.
+- Windows: iki yardımcı da ilk açılışta açık gelir; otomatik kilit 10, duruş uyarısı 5 dakikada bir. İkisi de pencereden kapatılabilir.
+- Windows: ilk açılışta Sima dik oturmanı ister ve o halini kaydeder. Seni göremezse sonra tekrar dener.
+
+**0.6.0**
+
+- Yeni: Windows için Sima. Kurulum istemeyen tek dosya; otomatik kilit ve duruş uyarısı var.
+- Ubuntu 24.04, 26.04, 26.10 ve Debian 13 desteği geldi. Her değişiklik bunlarda ve Fedora 43 ile 44'te kurulup test edilir.
+- GNOME 51 desteği geldi, GNOME 50'deki bir hata düzeltildi.
+- Giriş ekranında yüz tanıma artık sistemin kendi kontrollerinden sonra çalışır, örneğin root girişinin engellenmesi.
+
+<details>
+<summary>Önceki sürümler</summary>
+
+**0.5.0**
+
+- Yeni: ekranın başında kimse yoksa kilitler. Önce 10 saniye geri sayar, fareyi oynatınca vazgeçer.
+- Yeni: bütün ayarların bir arada olduğu Sima penceresi.
+- Rusça eklendi. Bu sayfa da kendi ekran görüntüleriyle dört dilde.
+
+**0.4.0**
+
+- Yeni: duruş uyarısı. Dik oturduğun hali kaydeder; aşağı kayınca, ekrana yaklaşınca ya da başın yana yatınca uyarır.
+
+**0.3.0**
+
+- Seni daha kolay tanır: eşik düştü (0,42 yerine 0,38), süre uzadı (4 yerine 6 saniye), başını daha az çevirmen yeter.
+- Üç yerine beş başarısız denemeden sonra duraklar.
+- Uzayan sakal gibi yavaş değişimleri kendiliğinden takip eder.
+- `sima doctor` artık simgenin durumunu ve son denemeleri nedenleriyle gösterir.
+
+**0.2.0**
+
+- Yönlendirmeli kurulum: sabit dur, sonra çember dolarken başını sağdan sola çevir.
+- Yeşil yüzlü ekran simgesi: masaüstünde, kilit ekranında ve istersen giriş ekranında.
+- Tarama sırasında yönlendirme: hareket etme, yaklaş, gözlüğünü çıkar gibi.
+
+**0.1.0**
+
+- İlk sürüm: Howdy'nin yerine `sudo`, kilit ekranı ve giriş ekranı için yüz tanıma.
+- Doğru şifreden sonra değişen halini öğrenir, fotoğrafa karşı rastgele yöne baş çevirme ister.
+- Şifreli yüz verisi, ayrı ve korumalı servis, yeniden başlatınca önce şifre.
+
+</details>
 
 ## Kaldırma
 

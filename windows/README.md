@@ -6,13 +6,15 @@ Locks the screen when nobody is there and reminds you to sit up straight. Window
 
 ## Use
 
-Download `Sima.exe` from the [latest release](https://github.com/canyorg/sima-faceidforlinux/releases/latest) and run it. It needs no installation and no administrator rights. The file is not signed, so SmartScreen warns the first time. Compare its SHA-256 with `Sima.exe.sha256`:
+Download `Sima.exe` from the [latest release](https://github.com/canyorg/sima-faceidforpc/releases/latest) and run it. It needs no installation and no administrator rights. The file is not signed, so SmartScreen warns the first time. Compare its SHA-256 with `Sima.exe.sha256`:
 
 ```powershell
 Get-FileHash Sima.exe
 ```
 
-Both helpers are off until you switch them on. Closing the window keeps Sima running next to the clock; quit it from there. Settings are in `%APPDATA%\Sima`. To remove Sima, switch off "Start with Windows", quit it, and delete the file and that folder.
+Both helpers are on from the first start: Sima looks every 10 minutes whether anyone is there and every 5 minutes how you sit. The camera light goes on for about two seconds each time and nothing is recorded. Switch off either one, or change how often it looks, in the window. Sima does not start with Windows unless you tick that box.
+
+Locking is the same as pressing Windows+L. Closing the window keeps Sima running next to the clock; quit it from there. Settings are in `%APPDATA%\Sima`. To remove Sima, switch off "Start with Windows", quit it, and delete the file and that folder.
 
 ## Build
 

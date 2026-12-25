@@ -94,15 +94,27 @@ def _run(out: Path, video: str, note) -> None:
         a.overlay.window.lift()
         spin(1)
         if language == "en":
-            note("both off at first", not a.settings.away_on and not a.settings.posture_on)
+            s = a.settings
+            note("both on at first", s.away_on and s.away_minutes == 10
+                 and s.posture_on and s.posture_minutes == 5)
+            a.vars["posture"][0].set(False)
+            a.set_posture()
+            a.vars["away"][0].set(False)
+            a.set_away()
+            saved = app_module.Settings.load(path)
+            note("both can be switched off", not saved.away_on and not saved.posture_on)
+            for now in (0, 99999, 100030):
+                a.step(now)
+            note("off means no camera", a.settings.upright is None and not locked)
+            a.vars["posture"][0].set(True)
+            a.settings.posture_on = True
             scene = people
             note("sees somebody", a.presence() == "here")
             scene = empty
             note("sees nobody", a.presence() == "nobody")
             scene = people
-            a.vars["posture"][0].set(True)
-            a.set_posture()
-            spin(6)
+            a.first_run()
+            spin(8)
             note("posture learned", a.settings.posture_on and a.settings.upright is not None,
                  a.settings.upright)
             lower = np.float32([[1, 0, 0], [0, 1, 90]])
@@ -122,7 +134,7 @@ def _run(out: Path, video: str, note) -> None:
             a.overlay.show = real
             a.settings.posture_on = False
 
-            a.settings.away_on, scene = True, empty
+            a.settings.away_on, a.settings.away_minutes, scene = True, 20, empty
             a.away.reset()
             for now in (1000, 2199, 2201):
                 a.step(now)
@@ -149,6 +161,7 @@ def _run(out: Path, video: str, note) -> None:
             saved = app_module.Settings.load(path)
             note("settings survive", saved.upright is not None, saved)
         a.vars["away"][0].set(True)
+        a.vars["away"][1].set(10)
         a.vars["posture"][0].set(True)
         a.overlay.hide()
         spin(0.5)

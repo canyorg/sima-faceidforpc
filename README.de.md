@@ -1,6 +1,6 @@
 <p align="center"><img src="ui/io.github.canyorg.Sima.svg" width="96" alt=""></p>
-<h1 align="center">Sima - faceidforlinux</h1>
-<p align="center">Gesichtserkennung für Linux mit einer gewöhnlichen Webcam.</p>
+<h1 align="center">Sima - faceidforpc</h1>
+<p align="center">Gesichtserkennung für Linux mit einer gewöhnlichen Webcam. Automatisches Sperren und Haltungserinnerung für Linux und Windows.</p>
 
 <div align="center">
 
@@ -48,7 +48,7 @@ Das sagt die Anzeige oben am Bildschirm:
 **1.** Installieren. Lädt etwa 200 MB und ändert nichts an der Anmeldung:
 
 ```bash
-git clone https://github.com/canyorg/sima-faceidforlinux sima
+git clone https://github.com/canyorg/sima-faceidforpc sima
 cd sima
 sudo ./install.sh
 ```
@@ -81,9 +81,9 @@ sudo sima login-indicator enable
 
 ## Windows
 
-Die Windows-Version sperrt den Bildschirm, wenn du weggehst, und erinnert ans gerade Sitzen. Beides ist zunächst aus.
+Die Windows-Version prüft alle 10 Minuten, ob jemand da ist, und sperrt sonst den Bildschirm wie mit Windows+L. Alle 5 Minuten prüft sie deine Haltung und erinnert ans gerade Sitzen. Beides ist ab dem ersten Start **an** und lässt sich im Fenster ausschalten oder ändern. Bei jeder Prüfung leuchtet die Kamera etwa zwei Sekunden. Nichts wird aufgezeichnet.
 
-[Sima.exe herunterladen](https://github.com/canyorg/sima-faceidforlinux/releases/latest) und starten. Keine Installation nötig. Die Datei ist nicht signiert, deshalb warnt Windows beim ersten Mal.
+[Sima.exe herunterladen](https://github.com/canyorg/sima-faceidforpc/releases/latest) und starten. Keine Installation nötig. Die Datei ist nicht signiert, deshalb warnt Windows beim ersten Mal.
 
 **Sie meldet dich nicht mit dem Gesicht an.** Dafür müsste dein Passwort gespeichert und dem Anmeldebildschirm übergeben werden, was mit einer gewöhnlichen Webcam nicht sicher ist. Nutze dafür Windows Hello. Mehr dazu: [windows/README.md](windows/README.md) (Englisch).
 
@@ -91,7 +91,7 @@ Die Windows-Version sperrt den Bildschirm, wenn du weggehst, und erinnert ans ge
 
 ## Automatisches Sperren und Haltungserinnerung
 
-Beides ist **aus**, bis du es einschaltest, im Sima-Fenster oder im Terminal:
+Unter Linux ist beides **aus**, bis du es einschaltest, im Sima-Fenster oder im Terminal:
 
 ```bash
 sudo sima away on 20
@@ -128,6 +128,55 @@ Alle Befehle außer `sima-setup` brauchen `sudo`. Die Einstellungen stehen in `/
 - **Keine Anzeige:** Einmal ab- und anmelden, dann die Zeile `indicator` in `sudo sima doctor` ansehen.
 - **Der Anmeldebildschirm ist defekt:** Strg+Alt+F3 drücken, mit Passwort anmelden und nacheinander ausführen: `sudo sima login-indicator disable`, `sudo sima pam disable gdm-password`, `sudo reboot`.
 - **Chrome oder WLAN fragt nach einem Passwort:** Die Gesichtserkennung kann den GNOME-Schlüsselbund nicht öffnen. Eine Anmeldung mit Passwort schon.
+
+## Änderungen
+
+**0.7.0**
+
+- Das Projekt heißt jetzt sima-faceidforpc, weil es nicht mehr nur unter Linux läuft.
+- Windows: Beide Helfer sind ab dem ersten Start an, automatisches Sperren alle 10 Minuten und Haltungserinnerung alle 5. Beides lässt sich im Fenster ausschalten.
+- Windows: Beim ersten Start bittet Sima dich, gerade zu sitzen, und merkt sich diese Haltung. Sieht es dich nicht, versucht es das später erneut.
+
+**0.6.0**
+
+- Neu: Sima für Windows, eine Datei ohne Installation, mit automatischem Sperren und Haltungserinnerung.
+- Ubuntu 24.04, 26.04 und 26.10 sowie Debian 13 werden unterstützt. Jede Änderung wird dort und auf Fedora 43 und 44 installiert und getestet.
+- GNOME 51 wird unterstützt, ein Fehler unter GNOME 50 ist behoben.
+- Auf dem Anmeldebildschirm kommt die Gesichtserkennung jetzt nach den Prüfungen des Systems, etwa der Sperre für root.
+
+<details>
+<summary>Frühere Versionen</summary>
+
+**0.5.0**
+
+- Neu: Sperrt den Bildschirm, wenn niemand da ist, nach 10 Sekunden Countdown. Eine Mausbewegung bricht ab.
+- Neu: Das Sima-Fenster mit allen Einstellungen an einem Ort.
+- Russisch ist dabei, und diese Seite gibt es in vier Sprachen mit eigenen Bildschirmfotos.
+
+**0.4.0**
+
+- Neu: Haltungserinnerung. Sie merkt sich deine aufrechte Haltung und meldet sich, wenn du zusammensackst, zu nah kommst oder den Kopf neigst.
+
+**0.3.0**
+
+- Erkennt dich leichter: niedrigere Schwelle (0,38 statt 0,42), mehr Zeit (6 statt 4 Sekunden) und eine kleinere Kopfdrehung.
+- Pausiert erst nach fünf statt drei Fehlversuchen.
+- Folgt langsamen Veränderungen, etwa einem wachsenden Bart, von selbst.
+- `sima doctor` zeigt auch die Anzeige und die letzten Versuche mit Grund.
+
+**0.2.0**
+
+- Geführte Einrichtung: stillhalten, dann den Kopf von rechts nach links drehen, während sich ein Ring füllt.
+- Anzeige mit grünem Gesicht auf Desktop, Sperrbildschirm und auf Wunsch dem Anmeldebildschirm.
+- Hinweise beim Scannen, etwa stillhalten, näher kommen oder Brille abnehmen.
+
+**0.1.0**
+
+- Erste Version: Gesichtserkennung für `sudo`, Sperr- und Anmeldebildschirm als Ersatz für Howdy.
+- Lernt verändertes Aussehen nach dem richtigen Passwort und verlangt gegen Fotos eine zufällige Kopfdrehung.
+- Verschlüsselte Gesichtsdaten, ein eigener geschützter Dienst, nach dem Neustart erst das Passwort.
+
+</details>
 
 ## Deinstallieren
 

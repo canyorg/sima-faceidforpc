@@ -117,7 +117,9 @@ class App:
         self.t = TEXT[language]
         self.message = Messages(language)
         self.path = settings_path
+        self.first = not settings_path.exists()
         self.settings = Settings.load(settings_path)
+        self.learn_due: float | None = None
         self.config = Config()
         self.detector = Detector(resource("models"))
         self.camera_lock = threading.Lock()
@@ -150,6 +152,9 @@ class App:
             row=0, column=1, sticky="w")
         ttk.Label(head, text=t["helpers"], style="Sub.TLabel", wraplength=360).grid(
             row=1, column=1, sticky="w")
+        if self.first:
+            ttk.Label(page, text=t["first"], style="Title.TLabel", wraplength=420).grid(
+                sticky="w", pady=(0, 6))
         self.vars = {}
         for name, on, minutes, test in (
                 ("away", s.away_on, s.away_minutes, self.try_away),
@@ -223,12 +228,17 @@ class App:
         self.save()
 
     def set_posture(self) -> None:
-        self.settings.posture_on = False
+        self.settings.posture_on = self.vars["posture"][0].get()
+        self.settings.upright, self.learn_due = None, None
         self.posture.reset()
-        if not self.vars["posture"][0].get():
-            return self.save()
-        self.overlay.show(self.message("posture_learn"), "smile", 8)
-        return self._background(self._learn_posture, delay=3)
+        self.save()
+        if self.settings.posture_on:
+            self._background(self._learn_posture)
+
+    def first_run(self) -> None:
+        """Both helpers start switched on, so say so and save the upright position."""
+        self.save()
+        self._background(self._learn_posture, delay=2)
 
     # -- looking ----------------------------------------------------------
 
@@ -249,20 +259,18 @@ class App:
         return posture.look(frames(self.settings.camera), self.detector)
 
     def _learn_posture(self) -> None:
+        self.ui(lambda: self.overlay.show(self.message("posture_learn"), "smile", 8))
+        time.sleep(3)  # time to actually do it
+        text, state = self.message("posture_unseen"), "posture"
         try:
             pose = self.pose()
         except CameraError:
-            return self.ui(lambda: self._posture_failed(self.t["camera_error"]))
-        if pose is None:
-            return self.ui(lambda: self._posture_failed(self.message("posture_unseen")))
-        self.settings.upright, self.settings.posture_on = pose, True
-        self.save()
-        return self.ui(lambda: self.overlay.show(self.message("posture_good"), "ok", 3))
-
-    def _posture_failed(self, text: str) -> None:
-        self.vars["posture"][0].set(False)
-        self.save()
-        self.overlay.show(text, "posture", 4)
+            pose, text = None, self.t["camera_error"]
+        if pose and self.settings.posture_on:
+            self.settings.upright = pose
+            self.save()
+            text, state = self.message("posture_good"), "ok"
+        self.ui(lambda: self.overlay.show(text, state, 4))
 
     def try_posture(self) -> None:
         if self.settings.upright is None:
@@ -297,6 +305,8 @@ class App:
 
     def count_down(self, force: bool = False, left: int = COUNTDOWN, start: float = 0) -> None:
         start = start or time.monotonic()
+        if not force and not self.settings.away_on:  # switched off in the meantime
+            return self.overlay.hide()
         idle, passed = system.idle_seconds(), time.monotonic() - start
         if (not force and passed < 0.5 and idle < BUSY) or (passed > 0.5 and idle < passed - 0.3):
             return self.overlay.hide()  # somebody is here after all
@@ -317,7 +327,14 @@ class App:
             return
         if s.away_on and self.away.step(now, s.away_minutes, lambda: self.presence() == "nobody"):
             self.ui(self.count_down)
-        if s.posture_on and s.upright:
+        if s.posture_on and not s.upright:
+            # The upright position could not be saved. Try again later, with somebody there.
+            if self.learn_due is None:
+                self.learn_due = now + s.posture_minutes * 60
+            elif now >= self.learn_due and system.idle_seconds() < 60:
+                self.learn_due = None
+                self._learn_posture()
+        elif s.posture_on:
             key = None
 
             def slumped() -> bool:
@@ -328,7 +345,7 @@ class App:
                     return False
                 key = pose and posture.judge(pose, s.upright, self.config)
                 return bool(key)
-            if self.posture.step(now, s.posture_minutes, slumped):
+            if self.posture.step(now, s.posture_minutes, slumped) and s.posture_on:
                 self.ui(lambda: self.overlay.show(self.message(key), "posture"))
 
     def loop(self) -> None:
@@ -353,6 +370,8 @@ class App:
         threading.Thread(target=self.loop, daemon=True).start()
         if hidden:
             self.root.withdraw()
+        if self.first:
+            self.first_run()
         self.root.mainloop()
         tray.stop()
 
