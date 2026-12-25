@@ -80,3 +80,12 @@ def test_login_indicator_keeps_the_stock_profile(tmp_path):
     with pytest.raises(ValueError):
         cli.set_login_indicator(True, dconf, stock)
     assert profile.read_text() == "user-db:user\n"
+
+
+def test_debian_gdm_keeps_its_checks():
+    text = ("#%PAM-1.0\nauth requisite pam_nologin.so\n"
+            "auth required pam_succeed_if.so user != root quiet_success\n"
+            "@include common-auth\nauth optional pam_gnome_keyring.so\n@include common-account\n")
+    lines = pamconf.add(text).splitlines()
+    assert lines.index(pamconf.AUTH) == 3 and lines[4] == "@include common-auth"
+    assert pamconf.remove("\n".join(lines)) == text

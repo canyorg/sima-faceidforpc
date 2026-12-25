@@ -48,7 +48,7 @@ Ekranın üstündeki simgenin söyledikleri:
 **1.** Kur. Yaklaşık 200 MB indirir ve giriş ayarlarına dokunmaz:
 
 ```bash
-git clone https://github.com/canyorg/sima
+git clone https://github.com/canyorg/sima-faceidforlinux sima
 cd sima
 sudo ./install.sh
 ```

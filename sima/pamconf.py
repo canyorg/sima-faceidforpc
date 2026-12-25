@@ -17,6 +17,9 @@ _HOWDY = re.compile(r"^\s*-?auth\s.*howdy")
 # "@include common-auth" is how Debian and Ubuntu write it.
 _FIRST = {kind: re.compile(rf"^\s*(-?{kind}\s|@include\s+common-{kind}\b)")
           for kind in ("auth", "account")}
+_PASSWORD = re.compile(
+    r"^\s*(@include\s+common-auth\b|auth\s+(include|substack)\s+(password|system)-auth\b"
+    r"|auth\s+(\S+|\[[^]]*\])\s+pam_unix\.so)")
 
 
 def enabled(text: str) -> bool:
@@ -32,6 +35,13 @@ def add(text: str) -> str:
     lines = remove(text, restore_howdy=False).splitlines()
     lines = [OFF + line if _HOWDY.match(line) else line for line in lines]
 
+    def password_step() -> int:
+        """Right before the password. Checks ahead of it (nologin, no root) must still run."""
+        for i, line in enumerate(lines):
+            if _PASSWORD.match(line):
+                return i
+        return first("auth")
+
     def first(kind: str) -> int:
         for i, line in enumerate(lines):
             if _FIRST[kind].match(line) and "pam_selinux_permit" not in line:
@@ -39,7 +49,7 @@ def add(text: str) -> str:
         raise ValueError(f"no '{kind}' line found")
     # Account first in line order matters: an included stack may end early.
     lines.insert(first("account"), ACCOUNT)
-    lines.insert(first("auth"), AUTH)
+    lines.insert(password_step(), AUTH)
     return "\n".join(lines) + "\n"
 
 

@@ -48,7 +48,7 @@ Das sagt die Anzeige oben am Bildschirm:
 **1.** Installieren. Lädt etwa 200 MB und ändert nichts an der Anmeldung:
 
 ```bash
-git clone https://github.com/canyorg/sima
+git clone https://github.com/canyorg/sima-faceidforlinux sima
 cd sima
 sudo ./install.sh
 ```

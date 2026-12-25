@@ -7,11 +7,18 @@ cd "$(dirname "$(readlink -f "$0")")"
 RECOGNIZER=arcface
 [[ ${1:-} == --sface ]] && RECOGNIZER=sface
 
+python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null || {
+    command -v python3 >/dev/null && {
+        echo "Sima needs Python 3.12 or newer: Ubuntu 24.04, Debian 13, Fedora 41 or later."; exit 1; }
+}
+
 echo "==> Build tools"
 if command -v dnf >/dev/null; then
     dnf install -y -q gcc make pam-devel python3 python3-pip
 elif command -v apt-get >/dev/null; then
-    apt-get install -y -qq gcc make libpam0g-dev python3 python3-venv
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update -qq
+    apt-get install -y -qq gcc make libpam0g-dev python3 python3-venv >/dev/null
 else
     echo "Unknown distribution: install gcc, make, the PAM headers and python3-venv yourself."
 fi
@@ -37,7 +44,11 @@ ln -sf /opt/sima/venv/bin/sima /usr/local/bin/sima
 
 if command -v gnome-shell >/dev/null; then
     echo "==> Setup window and on-screen indicator"
-    if command -v dnf >/dev/null; then dnf install -y -q gjs gtk4 libadwaita; fi
+    if command -v dnf >/dev/null; then
+        dnf install -y -q gjs gtk4 libadwaita
+    elif command -v apt-get >/dev/null; then
+        apt-get install -y -qq gjs gir1.2-gtk-4.0 gir1.2-adw-1 dconf-cli pkexec >/dev/null
+    fi
     EXT=/usr/share/gnome-shell/extensions/sima@canyorg.github.io
     install -d "$EXT"
     install -m 0644 ui/extension/{extension.js,mark.js,metadata.json} "$EXT/"

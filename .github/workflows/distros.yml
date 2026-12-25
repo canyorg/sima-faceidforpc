@@ -1,0 +1,36 @@
+name: Distributions
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["**.md", "windows/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        image: ["ubuntu:24.04", "ubuntu:26.04", "ubuntu:26.10", "debian:13", "fedora:43", "fedora:44"]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build a machine with systemd and GNOME
+        run: |
+          if [[ ${{ matrix.image }} == fedora* ]]; then
+            SETUP='dnf install -y -q systemd dbus-daemon sudo util-linux passwd gdm gnome-shell gnome-extensions-app glib2 dconf xorg-x11-server-Xvfb ImageMagick diffutils procps-ng policycoreutils'
+          else
+            SETUP='apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq systemd systemd-sysv dbus sudo gdm3 gnome-shell gnome-shell-extension-prefs libglib2.0-bin dconf-cli xvfb xauth imagemagick >/dev/null'
+          fi
+          printf 'FROM %s\nRUN %s\nRUN systemctl mask gdm gdm3 systemd-logind.service || true; systemctl set-default multi-user.target\nCMD ["/sbin/init"]\n' "${{ matrix.image }}" "$SETUP" | docker build -q -t machine -
+      - name: Install, use and uninstall
+        run: |
+          docker run -d --name m --privileged --tmpfs /run --tmpfs /tmp -v "$PWD:/src" machine
+          sleep 8
+          docker exec m bash -c 'cp -r /src /root/sima && /root/sima/tests/distro.sh /src/out'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ strategy.job-index }}
+          path: out
