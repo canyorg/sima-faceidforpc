@@ -10,7 +10,8 @@ SCREENS = ("gdm", "sddm", "lightdm")
 
 def _session(path: Path) -> dict[str, str]:
     try:
-        lines = path.read_text().splitlines()
+        # Older versions of logind keep pipes in there too. Reading one would hang.
+        lines = path.read_text().splitlines() if path.is_file() else []
     except OSError:
         return {}
     return dict(line.split("=", 1) for line in lines if "=" in line)

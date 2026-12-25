@@ -241,6 +241,7 @@ MANAGER = "UID=1000\nREMOTE=0\nACTIVE=1\nCLASS=manager\n"
 def test_only_from_the_console(tmp_path, sessions, own, service, allowed):
     for name, text in sessions.items():
         (tmp_path / name).write_text(text)
+    os.mkfifo(tmp_path / "2.ref")  # Ubuntu 24.04 and Debian 13 have these
     proc = tmp_path / "proc/77"
     proc.mkdir(parents=True)
     (proc / "sessionid").write_text(own)
