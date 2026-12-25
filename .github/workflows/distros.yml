@@ -28,6 +28,8 @@ jobs:
         run: |
           docker run -d --name machine --privileged --tmpfs /run:exec --tmpfs /tmp:exec -v "$PWD:/src" machine
           sleep 8
+          # Real machines share mounts between services; Docker does not by default.
+          docker exec machine mount --make-rshared /
           docker exec machine bash -c 'cp -r /src /root/sima && /root/sima/tests/distro.sh /src/out'
       - uses: actions/upload-artifact@v4
         if: always()

@@ -5,6 +5,7 @@ Uses a recorded clip in place of the camera and stops short of locking.
 from __future__ import annotations
 
 import time
+import tkinter as tk
 import traceback
 from pathlib import Path
 
@@ -72,16 +73,24 @@ def _run(out: Path, video: str, note) -> None:
                 time.sleep(0.02)
 
         def shot(name: str, whole: bool = False, a=a, language=language) -> None:
+            (a.overlay.window if whole else a.root).lift()
             a.root.update()
+            time.sleep(0.2)
             if whole:
                 w = a.root.winfo_screenwidth()
-                box = (w // 2 - 330, 0, w // 2 + 330, 130)
+                box = (w // 2 - 280, 10, w // 2 + 280, 110)
             else:
                 x, y = a.root.winfo_rootx(), a.root.winfo_rooty()
-                box = (x - 8, y - 34, x + a.root.winfo_width() + 8, y + a.root.winfo_height() + 8)
+                box = (x - 14, y - 44, x + a.root.winfo_width() + 14, y + a.root.winfo_height() + 14)
             ImageGrab.grab(box).save(out / f"{name}.{language}.png")
+        backdrop = tk.Toplevel(a.root, bg="#0a4a8a")
+        backdrop.overrideredirect(True)
+        backdrop.geometry(f"{a.root.winfo_screenwidth()}x{a.root.winfo_screenheight()}+0+0")
+        backdrop.attributes("-topmost", True)
         a.root.geometry("+120+160")
         a.root.attributes("-topmost", True)
+        a.root.lift()
+        a.overlay.window.lift()
         spin(1)
         if language == "en":
             note("both off at first", not a.settings.away_on and not a.settings.posture_on)

@@ -23,7 +23,7 @@ jobs:
         run: |
           curl.exe -sfL -o clip.mp4 https://raw.githubusercontent.com/intel-iot-devkit/sample-videos/master/head-pose-face-detection-female.mp4
           $p = Start-Process windows/dist/Sima.exe -ArgumentList "--selftest","out","clip.mp4" -PassThru -Wait
-          Get-Content out/log.txt -Encoding utf8
+          Get-Content out/log.txt -Encoding utf8 | Out-Host
           if ($p.ExitCode) { exit 1 }
           (Get-FileHash windows/dist/Sima.exe -Algorithm SHA256).Hash.ToLower() + "  Sima.exe" | Set-Content windows/dist/Sima.exe.sha256
       - uses: actions/upload-artifact@v4
