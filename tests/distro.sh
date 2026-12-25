@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # Real installation test. Runs as root inside a disposable machine with systemd.
 #   tests/distro.sh [OUTPUT_DIR]
-set -euo pipefail
+set -Eeuo pipefail
 cd "$(dirname "$(readlink -f "$0")")/.."
 OUT=${1:-/tmp/sima-out}
 mkdir -p "$OUT"
 step() { echo; echo "##### $*"; }
 fail() { echo "FAILED: $*"; journalctl -u sima -n 40 --no-pager || true; exit 1; }
+trap 'echo "line $LINENO failed"; systemctl status sima --no-pager -l | head -20; journalctl -u sima -n 30 --no-pager | cut -c1-300' ERR
 as_demo() { su demo -c "$1" 2>&1 | tee /tmp/last || true; }
 state() { sima -u demo status | tail -1; }
 

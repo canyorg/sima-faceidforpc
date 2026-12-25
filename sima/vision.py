@@ -95,6 +95,7 @@ def _load(directory: Path, name: str) -> bytes:
 
 def _session(blob: bytes, threads: int):
     import onnxruntime as ort  # not needed for detection alone
+    ort.disable_telemetry_events()
 
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = threads
