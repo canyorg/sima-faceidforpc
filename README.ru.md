@@ -48,7 +48,7 @@
 **1.** Установите. Загрузится около 200 МБ, настройки входа не меняются:
 
 ```bash
-git clone https://github.com/canyorg/sima-faceidforlinux sima
+git clone https://github.com/canyorg/sima
 cd sima
 sudo ./install.sh
 ```

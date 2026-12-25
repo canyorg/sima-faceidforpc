@@ -48,7 +48,7 @@ What the indicator at the top of the screen says:
 **1.** Install. This downloads about 200 MB and does not change your login:
 
 ```bash
-git clone https://github.com/canyorg/sima-faceidforlinux sima
+git clone https://github.com/canyorg/sima
 cd sima
 sudo ./install.sh
 ```

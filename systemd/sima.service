@@ -1,6 +1,6 @@
 [Unit]
 Description=Sima face unlock
-Documentation=https://github.com/canyorg/sima-faceidforlinux
+Documentation=https://github.com/canyorg/sima
 Before=display-manager.service
 
 [Service]
