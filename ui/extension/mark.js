@@ -1,15 +1,37 @@
-// Sima's indicator: a person inside three arcs. Drawn with cairo so that the
+// Sima's indicator: a smiling face inside three arcs. Drawn with cairo so that the
 // shell extension and the setup window share it.
 
 export const COLORS = {
-    scan: [0.45, 0.72, 1.0],
-    left: [0.45, 0.72, 1.0],
-    right: [0.45, 0.72, 1.0],
-    ok: [0.42, 0.90, 0.60],
+    scan: [0.55, 0.95, 0.55],
+    left: [0.55, 0.95, 0.55],
+    right: [0.55, 0.95, 0.55],
+    ok: [0.55, 0.95, 0.55],
     fail: [1.0, 0.66, 0.30],
 };
 
 const TAU = 2 * Math.PI;
+
+function drawEyes(cr, x, open) {
+    for (const side of [-1, 1]) {
+        cr.save();
+        cr.translate(x + side * 12, -11);
+        cr.scale(1, open);
+        cr.arc(0, 0, 5.5, 0, TAU);
+        cr.restore();
+        cr.fill();
+    }
+}
+
+/** A crescent: thick in the middle, pointed at the corners. */
+function drawSmile(cr, x) {
+    cr.setLineWidth(2.5);  // rounds the corners off
+    cr.moveTo(x - 23, 6);
+    cr.curveTo(x - 13, 17, x + 13, 17, x + 23, 6);
+    cr.curveTo(x + 15, 29, x - 15, 29, x - 23, 6);
+    cr.closePath();
+    cr.fillPreserve();
+    cr.stroke();
+}
 
 /** Draw into a size x size box. `t` is seconds since the state began. */
 export function drawMark(cr, size, state, t) {
@@ -44,29 +66,19 @@ export function drawMark(cr, size, state, t) {
             cr.lineTo(-6 + 26 * second, 15 - 28 * second);
         cr.stroke();
     } else if (state === 'fail') {
-        cr.setLineWidth(8);
-        cr.moveTo(0, -20);
-        cr.lineTo(0, 4);
+        // A straight mouth and a short shake of the head.
+        const shake = t < 0.5 ? 5 * Math.sin(t * 38) * (1 - t / 0.5) : 0;
+        drawEyes(cr, shake, 1);
+        cr.moveTo(shake - 15, 15);
+        cr.lineTo(shake + 15, 15);
         cr.stroke();
-        cr.arc(0, 19, 5, 0, TAU);
-        cr.fill();
     } else {
         // The user's own left is also the left side of the screen.
         const side = state === 'left' ? -1 : state === 'right' ? 1 : 0;
-        const sway = side * 7 * (0.5 - 0.5 * Math.cos(t * 4));
-        cr.arc(sway, -9, 11, 0, TAU);
-        cr.fill();
-        cr.newSubPath();
-        cr.arc(sway / 3, 27, 20, Math.PI, TAU);
-        cr.closePath();
-        cr.fill();
-        if (side) {
-            cr.setLineWidth(5);
-            cr.moveTo(side * 23, -16);
-            cr.lineTo(side * 31, -8);
-            cr.lineTo(side * 23, 0);
-            cr.stroke();
-        }
+        const turn = side * (0.5 - 0.5 * Math.cos(t * 4));
+        const blink = !side && t % 2.6 > 2.45 ? 0.15 : 1;
+        drawEyes(cr, turn * 13, blink);
+        drawSmile(cr, turn * 9);
     }
     cr.restore();
 }
