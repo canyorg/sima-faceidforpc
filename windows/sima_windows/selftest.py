@@ -178,8 +178,8 @@ def _run(out: Path, video: str, note) -> None:
             for what, comes, text in (("somebody coming", people, "away_here"),
                                       ("turning the camera", elsewhere, "away_moved")):
                 scene = empty
-                a.try_away()
                 then.append(comes)
+                a.try_away()
                 spin(5)
                 note(f"{what} stops the countdown", a.overlay.text == a.message(text),
                      a.overlay.text)
