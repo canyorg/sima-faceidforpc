@@ -31,7 +31,7 @@ Ekranın üstündeki simgenin söyledikleri:
 - **Yalnızca senin kameranla çalışır.** Yüzün, kaydedildiği kameraya bağlıdır. Başkasının taktığı kamera ve uzaktan bağlantılar reddedilir.
 - **Yönlendirmeli kurulum.** Sabit dur, sonra başını sağdan sola çevir. Çember doldukça ilerler. Gözlük için ikinci bir tarama yapılır.
 - **Ekrandaki simge.** GNOME masaüstünün ve kilit ekranının üstündeki küçük yüz ne yapacağını söyler. İstersen giriş ekranına da eklenir.
-- **Uzaklaşınca kilitler (isteğe bağlı).** 20 dakikada bir, ya da senin seçtiğin sıklıkta, ekranın başında biri var mı diye bakar. Kimse yoksa 10 saniye geri sayar ve ekranı kilitler. Fareyi oynatırsan vazgeçer.
+- **Uzaklaşınca kilitler (isteğe bağlı).** 20 dakikada bir, ya da senin seçtiğin sıklıkta, ekranın başında mısın diye bakar. Önce fare ya da klavye en son ne zaman kullanılmış, ona bakar. 10 dakikadır kullanılmamışsa kamerayı açar. Kimse yoksa 10 saniye geri sayar ve ekranı kilitler.
 - **Dik oturmanı hatırlatır (isteğe bağlı).** Dik oturduğun hali kaydeder; aşağı kayınca, ekrana yaklaşınca ya da başın yana yatınca uyarır.
 - **Gizlidir.** Fotoğraf saklamaz, servisin internet erişimi yoktur. Yüzün şifrelenmiş sayılar olarak tutulur. TPM varsa anahtarı o korur.
 - **Önce şifre.** Yeniden başlatınca, 72 saat sonra ve beş başarısız denemeden sonra şifre ister.
@@ -102,7 +102,8 @@ sudo sima posture off
 ```
 
 - Her kontrolde ve kilitlemeden önceki geri sayım boyunca kameranın ışığı yanar. Bir kontrol yaklaşık iki saniye sürer. Hiçbir şey kaydedilmez.
-- Son 30 saniyede fare ya da klavye kullandıysan, oda karanlıksa, kamera başka yere bakıyorsa ya da kamerayı başka bir program kullanıyorsa ekran kilitlenmez.
+- Son 10 dakikada fare ya da klavye kullanıldıysa kamera hiç açılmaz ve ekran açık kalır. 10 dakikadan sık kontrol seçtiysen o süre geçerlidir. Sima yalnızca en son ne zaman kullanıldıklarını bilir, ne yazdığını değil.
+- Oda karanlıksa, kamera başka yere bakıyorsa ya da kamerayı başka bir program kullanıyorsa ekran kilitlenmez.
 - Otomatik kilit GNOME simgesine ihtiyaç duyar. GNOME'un kendi ekran kilidini de açık bırak.
 - Kamerayı oynattıktan ya da sandalyeni değiştirdikten sonra `sima posture on` komutunu tekrar çalıştır. Bu bir hatırlatmadır, tıbbi tavsiye değildir.
 
@@ -134,19 +135,24 @@ sudo sima posture off
 
 ## Değişiklikler
 
+**0.8.3**
+
+- Yeni: otomatik kilit önce fareye ve klavyeye bakıyor. Son 10 dakikada kullanıldılarsa kamera hiç açılmıyor. Kullanılmadılarsa kamera bakıyor, kimse yoksa ekran kilitleniyor.
+- Sen kalktıktan sonra ekran artık son tuştan yaklaşık 10 dakika sonra kilitleniyor, bir sonraki tam aralığı beklemiyor.
+
 **0.8.2**
 
 - Yeni: geri sayım boyunca kamera bakmaya devam ediyor. Biri gelirse ekran açık kalıyor.
 - Yeni: kamera başka yere çevrilmişse Sima bunu anlıyor ve kilitlemiyor. Bunun için arkandaki görüntüyü birkaç yüz nokta olarak, yalnızca bellekte tutuyor. Arkanda düz bir duvar varsa anlayamaz.
+
+<details>
+<summary>Önceki sürümler</summary>
 
 **0.8.1**
 
 - Düzeltildi: otomatik kilit. `sudo sima away now` kilitleyeceğini söylüyor ama kilitlemiyordu. Artık 10 saniye geri sayıp kilitliyor.
 - Düzeltildi: kontrolden hemen önce kalktıysan ekran bir sonraki kontrole kadar açık kalıyordu. Sima artık fare ve klavyeye 30 saniye dokunulmamasını bekleyip geri sayıyor.
 - Geri sayarken fareyi oynatırsan ya da GNOME kilitlemeyi reddederse gösterge bunu yazıyor.
-
-<details>
-<summary>Önceki sürümler</summary>
 
 **0.8.0**
 

@@ -5,7 +5,8 @@ TEXT = {
         "first": "Both helpers are on. Switch off what you do not want.",
         "helpers": "The camera looks for about two seconds each time. Nothing is recorded.",
         "away": "Lock the screen when I walk away",
-        "away_sub": "If nobody is there, the screen locks after a 10 second countdown.",
+        "away_sub": "If the mouse and keyboard are quiet and the camera sees nobody, the "
+                    "screen locks after 10 seconds.",
         "posture": "Remind me to sit up straight",
         "posture_sub": "Sit upright when Sima asks you to. Switch off and on to save a new "
                        "position.",
@@ -19,7 +20,8 @@ TEXT = {
         "first": "İkisi de açık. İstemediğini buradan kapatabilirsin.",
         "helpers": "Kamera her seferinde yaklaşık iki saniye bakar. Hiçbir şey kaydedilmez.",
         "away": "Uzaklaşınca ekranı kilitle",
-        "away_sub": "Ekranın başında kimse yoksa 10 saniye geri sayıp kilitler.",
+        "away_sub": "Fare ve klavye kullanılmıyorsa ve kamera kimseyi görmüyorsa 10 saniye "
+                    "sonra kilitler.",
         "posture": "Dik oturmamı hatırlat",
         "posture_sub": "Sima isteyince dik otur, o halin kaydedilir. Yenilemek için kapatıp aç.",
         "every": "Her", "minutes": "dakikada bir bak", "try": "Şimdi dene",
@@ -32,7 +34,8 @@ TEXT = {
         "first": "Beide Helfer sind an. Schalte hier aus, was du nicht möchtest.",
         "helpers": "Die Kamera schaut jeweils etwa zwei Sekunden. Nichts wird aufgezeichnet.",
         "away": "Bildschirm sperren, wenn ich weggehe",
-        "away_sub": "Ist niemand da, wird nach 10 Sekunden Countdown gesperrt.",
+        "away_sub": "Ruhen Maus und Tastatur und sieht die Kamera niemanden, wird nach 10 "
+                    "Sekunden gesperrt.",
         "posture": "Ans gerade Sitzen erinnern",
         "posture_sub": "Sitz gerade, wenn Sima dich bittet. Zum Erneuern aus- und einschalten.",
         "every": "Prüfen alle", "minutes": "Minuten", "try": "Jetzt testen",
@@ -45,7 +48,8 @@ TEXT = {
         "first": "Обе функции включены. Ненужное можно выключить здесь.",
         "helpers": "Камера каждый раз смотрит около двух секунд. Ничего не записывается.",
         "away": "Блокировать экран, когда я отхожу",
-        "away_sub": "Если никого нет, экран заблокируется через 10 секунд.",
+        "away_sub": "Если мышь и клавиатура не используются и камера никого не видит, "
+                    "экран заблокируется через 10 секунд.",
         "posture": "Напоминать сидеть прямо",
         "posture_sub": "Сядьте прямо, когда Sima попросит. Чтобы обновить, выключите и включите.",
         "every": "Проверять каждые", "minutes": "минут", "try": "Проверить сейчас",

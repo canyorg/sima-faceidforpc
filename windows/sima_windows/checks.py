@@ -46,10 +46,15 @@ class Reminder:
     def reset(self) -> None:
         self._due, self._bad = None, 0
 
-    def step(self, now: float, minutes: float, is_bad: Callable[[], bool]) -> bool:
+    def step(self, now: float, minutes: float, is_bad: Callable[[], bool],
+             wait: Callable[[], float] = lambda: 0) -> bool:
+        """`wait` may put the look off by some seconds."""
         if self._due is None:
             self._due = now + minutes * 60
         if now < min(self._due, now + minutes * 60):
+            return False
+        if later := wait():
+            self._due, self._bad = now + later, 0
             return False
         self._due = now + minutes * 60
         if not is_bad():

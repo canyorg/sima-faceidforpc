@@ -352,7 +352,9 @@ class App:
             # Learn what the camera normally sees while somebody is still there.
             self.looked = True
             self.presence()
-        if s.away_on and self.away.step(now, s.away_minutes, lambda: self.presence() == "nobody"):
+        if s.away_on and self.away.step(now, s.away_minutes, lambda: self.presence() == "nobody",
+                                       lambda: posture.input_wait(system.idle_seconds(),
+                                                                  s.away_minutes)):
             self.lock_unless_somebody_comes()
         if s.posture_on and not s.upright:
             # The upright position could not be saved. Try again later, with somebody there.

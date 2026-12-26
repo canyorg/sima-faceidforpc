@@ -56,6 +56,33 @@ class Status:
         except (KeyError, OSError) as e:
             log.warning("settings: %s", e)
 
+    def watch_input(self, user: str) -> None:
+        """A file whose date the user's extension sets to the last use of mouse or keyboard.
+
+        Only that date is ever looked at. A user can only affect the locking of
+        their own screen with it.
+        """
+        try:
+            uid = pwd.getpwnam(user).pw_uid
+            fd = os.open(self._dir / f"{uid}.input", os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        except FileExistsError:
+            return
+        except (KeyError, OSError) as e:
+            return log.warning("input: %s", e)
+        try:
+            os.fchown(fd, uid, -1)
+        finally:
+            os.close(fd)
+
+    def idle(self, user: str) -> float | None:
+        """Seconds since the last use of mouse or keyboard, or None if that is not known."""
+        try:
+            path = self._dir / f"{pwd.getpwnam(user).pw_uid}.input"
+            idle = time.time() - path.lstat().st_mtime
+        except (KeyError, OSError):
+            return None
+        return idle if idle > -5 else None  # the clock was changed
+
     def _write(self, name: str, line: str, mode: int, owner: int | None) -> None:
         fd, tmp = tempfile.mkstemp(dir=self._dir)
         try:

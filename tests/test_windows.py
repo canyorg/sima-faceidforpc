@@ -22,6 +22,24 @@ def test_reminder():
     assert not r.step(5000, 5, bad) and len(looks) == 8
 
 
+def test_reminder_waits_for_input():
+    r, looks, idle = Reminder(), [], 0
+
+    def bad():
+        looks.append(1)
+        return True
+
+    def step(now):
+        return r.step(now, 20, bad, lambda: max(0, 600 - idle))
+    assert not step(0) and not step(1200) and not looks  # typing right now
+    idle = 599
+    assert not step(1800) and not looks
+    idle = 601
+    assert not step(1802) and len(looks) == 1
+    idle = 621
+    assert step(1822) and len(looks) == 2
+
+
 def test_settings(tmp_path):
     path = tmp_path / "a" / "settings.json"
     s = Settings.load(path)

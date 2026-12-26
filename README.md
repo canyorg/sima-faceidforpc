@@ -31,7 +31,7 @@ What the indicator at the top of the screen says:
 - **Works with your camera only.** Your face is tied to the camera it was recorded with. A camera someone else plugs in is refused, and so are remote logins.
 - **Guided setup.** Hold still, then turn your head from right to left while the ring fills up. A second scan covers glasses.
 - **On-screen indicator.** A small face at the top of the GNOME desktop and lock screen tells you what to do. It can be added to the login screen.
-- **Locks when you walk away (optional).** Every 20 minutes, or as often as you like, Sima checks whether anyone is there. If not, it counts down 10 seconds and locks the screen. Moving the mouse stops it.
+- **Locks when you walk away (optional).** Every 20 minutes, or as often as you like, Sima checks whether you are there. First it looks at when the mouse or keyboard was last used. Only after 10 quiet minutes does it ask the camera. If nobody is there, it counts down 10 seconds and locks the screen.
 - **Reminds you to sit up straight (optional).** It remembers how you sit when upright and tells you when you slump, lean in or tilt your head.
 - **Private.** No pictures are stored and the service has no network access. Your face is saved as encrypted numbers, with the key sealed by the TPM if there is one.
 - **Password first.** After a restart, after 72 hours and after five failures.
@@ -102,7 +102,8 @@ sudo sima posture off
 ```
 
 - The camera light goes on for about two seconds at each check, and during the countdown before locking. Nothing is recorded.
-- The screen is not locked if you used the mouse or keyboard in the last 30 seconds, if the room is dark, if the camera points somewhere else, or if another program is using the camera.
+- If the mouse or keyboard was used in the last 10 minutes, the camera stays off and the screen open. If you check more often than every 10 minutes, that shorter time counts. Sima learns only when they were last used, never what you type.
+- The screen is not locked if the room is dark, if the camera points somewhere else, or if another program is using the camera.
 - Automatic locking needs the GNOME indicator. Keep GNOME's own screen lock switched on as well.
 - Run `sima posture on` again after moving the camera or changing your chair. It is a nudge, not medical advice.
 
@@ -134,19 +135,24 @@ All commands except `sima-setup` need `sudo`. Settings are in `/etc/sima/config.
 
 ## Changes
 
+**0.8.3**
+
+- New: automatic locking looks at the mouse and keyboard first. If they were used in the last 10 minutes, the camera stays off. Only then does the camera look, and if nobody is there, the screen locks.
+- After you leave, the screen now locks about 10 minutes after the last key press and no longer waits for the next full interval.
+
 **0.8.2**
 
 - New: the camera keeps looking during the countdown. If somebody comes, the screen stays open.
 - New: if the camera is turned to look somewhere else, Sima notices and does not lock. For this it remembers the background behind you as a few hundred points, in memory only. With a plain wall behind you it cannot tell.
+
+<details>
+<summary>Earlier versions</summary>
 
 **0.8.1**
 
 - Fixed: automatic locking. `sudo sima away now` said that it locks but never did. It now counts down 10 seconds and locks.
 - Fixed: if you left shortly before a check, the screen stayed open until the next one. Sima now waits until there has been no input for 30 seconds and then counts down.
 - If you move the mouse during the countdown, or GNOME refuses to lock, the indicator says so.
-
-<details>
-<summary>Earlier versions</summary>
 
 **0.8.0**
 

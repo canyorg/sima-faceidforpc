@@ -31,7 +31,7 @@ Das sagt die Anzeige oben am Bildschirm:
 - **Nur mit deiner Kamera.** Dein Gesicht ist an die Kamera gebunden, mit der es aufgenommen wurde. Fremde Kameras und Fernzugriffe werden abgelehnt.
 - **Geführte Einrichtung.** Stillhalten, dann den Kopf von rechts nach links drehen, während sich der Ring füllt. Ein zweiter Scan erfasst die Brille.
 - **Anzeige auf dem Bildschirm.** Ein kleines Gesicht oben auf dem GNOME-Desktop und dem Sperrbildschirm sagt, was zu tun ist. Auf Wunsch auch auf dem Anmeldebildschirm.
-- **Sperrt, wenn du weggehst (optional).** Alle 20 Minuten, oder so oft du willst, prüft Sima, ob jemand da ist. Wenn nicht, zählt es 10 Sekunden herunter und sperrt den Bildschirm. Eine Mausbewegung bricht ab.
+- **Sperrt, wenn du weggehst (optional).** Alle 20 Minuten, oder so oft du willst, prüft Sima, ob du da bist. Zuerst zählt, wann Maus oder Tastatur zuletzt benutzt wurden. Erst nach 10 ruhigen Minuten schaut die Kamera. Ist niemand da, zählt es 10 Sekunden herunter und sperrt den Bildschirm.
 - **Erinnert ans gerade Sitzen (optional).** Es merkt sich deine aufrechte Haltung und meldet sich, wenn du zusammensackst, zu nah kommst oder den Kopf neigst.
 - **Privat.** Es werden keine Bilder gespeichert, und der Dienst hat keinen Netzwerkzugriff. Dein Gesicht liegt als verschlüsselte Zahlen vor. Den Schlüssel schützt das TPM, falls vorhanden.
 - **Erst das Passwort.** Nach einem Neustart, nach 72 Stunden und nach fünf Fehlversuchen.
@@ -102,7 +102,8 @@ sudo sima posture off
 ```
 
 - Die Kamera leuchtet bei jeder Prüfung etwa zwei Sekunden und während des Countdowns vor dem Sperren. Nichts wird aufgezeichnet.
-- Der Bildschirm wird nicht gesperrt, wenn du in den letzten 30 Sekunden Maus oder Tastatur benutzt hast, wenn es dunkel ist, die Kamera woanders hin zeigt oder ein anderes Programm die Kamera nutzt.
+- Wurden Maus oder Tastatur in den letzten 10 Minuten benutzt, bleibt die Kamera aus und der Bildschirm offen. Prüfst du öfter als alle 10 Minuten, gilt diese kürzere Zeit. Sima erfährt nur, wann sie zuletzt benutzt wurden, nie was du tippst.
+- Der Bildschirm wird nicht gesperrt, wenn es dunkel ist, die Kamera woanders hin zeigt oder ein anderes Programm die Kamera nutzt.
 - Das automatische Sperren braucht die GNOME-Anzeige. Lass auch die Bildschirmsperre von GNOME eingeschaltet.
 - Nach dem Verschieben der Kamera oder einem Stuhlwechsel `sima posture on` erneut ausführen. Das ist eine Erinnerung, kein medizinischer Rat.
 
@@ -134,19 +135,24 @@ Alle Befehle außer `sima-setup` brauchen `sudo`. Die Einstellungen stehen in `/
 
 ## Änderungen
 
+**0.8.3**
+
+- Neu: Das automatische Sperren achtet zuerst auf Maus und Tastatur. Wurden sie in den letzten 10 Minuten benutzt, bleibt die Kamera aus. Erst danach schaut die Kamera, und ist niemand da, wird gesperrt.
+- Wenn du weggehst, sperrt der Bildschirm jetzt etwa 10 Minuten nach der letzten Eingabe und wartet nicht mehr das nächste volle Intervall ab.
+
 **0.8.2**
 
 - Neu: Während des Countdowns schaut die Kamera weiter. Kommt jemand, bleibt der Bildschirm offen.
 - Neu: Zeigt die Kamera woanders hin, merkt Sima das und sperrt nicht. Dafür behält es den Hintergrund hinter dir als einige hundert Punkte, nur im Arbeitsspeicher. Vor einer leeren Wand kann es das nicht erkennen.
+
+<details>
+<summary>Frühere Versionen</summary>
 
 **0.8.1**
 
 - Behoben: automatisches Sperren. `sudo sima away now` kündigte die Sperre an, sperrte aber nie. Jetzt zählt es 10 Sekunden herunter und sperrt.
 - Behoben: Wer kurz vor einer Prüfung wegging, ließ den Bildschirm bis zur nächsten offen. Sima wartet jetzt, bis 30 Sekunden lang keine Eingabe kam, und zählt dann herunter.
 - Bewegst du beim Countdown die Maus oder verweigert GNOME die Sperre, sagt die Anzeige das.
-
-<details>
-<summary>Frühere Versionen</summary>
 
 **0.8.0**
 

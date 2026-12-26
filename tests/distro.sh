@@ -98,7 +98,7 @@ IN
     grep -q "state 1\b" "$OUT/extension.txt" || { tail -20 "$OUT/shell.log"; fail "extension"; }
 
     step "Locking when nobody is there, with the lock screen of GNOME"
-    timeout 300 tests/shell_lock.sh || fail "automatic locking"
+    timeout 400 tests/shell_lock.sh || fail "automatic locking"
 
     step "Sima window"
     cat > /tmp/window.sh <<'IN'

@@ -84,6 +84,12 @@ move; sleep 1; echo "        idle after moving the mouse: $(ev "global.backend.g
 unlock() { ev "Main.screenShield.deactivate(false);1" >/dev/null; sleep 2; }
 
 locked "before anything" no
+note=/run/sima/ui/0.input
+mkdir -p /run/sima/ui; touch -d "1 hour ago" $note
+age() { echo $(($(date +%s) - $(stat -c %Y $note))); }
+move; sleep 22; A=$(age); sleep 22; B=$(age)
+if ((A < 25 && B > 40 && B < 50)); then echo "ok      input is noted, silence is not: ${A}s, ${B}s"
+else echo "FAILED  input note: ${A}s, ${B}s"; BAD=1; fi
 move; sleep 1; nobody True; sleep 3; echo "        on screen: $(label)"; sleep 4
 locked "test, 7 seconds in" no; sleep 6
 locked "test right after using the mouse" yes; unlock

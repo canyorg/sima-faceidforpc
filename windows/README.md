@@ -12,7 +12,7 @@ Download `Sima.exe` from the [latest release](https://github.com/canyorg/sima-fa
 Get-FileHash Sima.exe
 ```
 
-Both helpers are on from the first start: Sima looks every 10 minutes whether anyone is there and every 5 minutes how you sit. The camera light goes on for about two seconds each time and nothing is recorded. Switch off either one, or change how often it looks, in the window. Sima does not start with Windows unless you tick that box.
+Both helpers are on from the first start: Sima checks every 10 minutes whether anyone is there and every 5 minutes how you sit. If the mouse or keyboard was used in the last 10 minutes, somebody is there and the camera stays off for that check. The camera light goes on for about two seconds each time and nothing is recorded. Switch off either one, or change how often it looks, in the window. Sima does not start with Windows unless you tick that box.
 
 Locking is the same as pressing Windows+L. Closing the window keeps Sima running next to the clock; quit it from there. Settings are in `%APPDATA%\Sima`. To remove Sima, switch off "Start with Windows", quit it, and delete the file and that folder.
 

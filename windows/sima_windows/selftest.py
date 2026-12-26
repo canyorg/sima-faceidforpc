@@ -58,8 +58,11 @@ def _run(out: Path, video: str, note) -> None:
     scene = people
     then: list = []  # what the camera shows after the next look
 
+    opened = [0]
+
     def fake(_index):
         nonlocal scene
+        opened[0] += 1
         now, scene = scene, then.pop() if then else scene
         for i, image in enumerate(now * 4):
             yield 100 + i / 12, image
@@ -76,7 +79,7 @@ def _run(out: Path, video: str, note) -> None:
 
     locked: list[float] = []
     system.lock = lambda: locked.append(time.monotonic())
-    idle = [100.0]
+    idle = [1000.0]
     system.idle_seconds = lambda: idle[0]
     for language in TEXT:
         path = out / f"settings.{language}.json"
@@ -169,12 +172,13 @@ def _run(out: Path, video: str, note) -> None:
             idle[0] = 0.0
             spin(10)
             note("moving the mouse stops it", len(locked) == 1)
-            idle[0] = 5.0
-            a.step(19000)
-            a.step(19021)
+            idle[0], before = 5.0, opened[0]
+            for now in (19000, 19021, 19590):
+                a.step(now)
             spin(12)
             note("recent input prevents it", len(locked) == 1)
-            idle[0] = 100.0
+            note("and keeps the camera off", opened[0] == before)
+            idle[0] = 1000.0
             for what, comes, text in (("somebody coming", people, "away_here"),
                                       ("turning the camera", elsewhere, "away_moved")):
                 scene = empty

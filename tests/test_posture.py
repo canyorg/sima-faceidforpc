@@ -192,3 +192,56 @@ def test_countdown_messages(tmp_path, monkeypatch):
         assert d._lock_unless_somebody_comes("can", test=True) == key
         assert shown[0][0] == "away" and shown[0][1]["test"]
         assert shown[1:] == ([(key, {"stop": True})] if key else [])
+
+
+def test_input_comes_before_the_camera(tmp_path, monkeypatch):
+    cfg = Config(state_dir=str(tmp_path), run_dir=str(tmp_path), language="en")
+    d = Daemon(cfg, None, b"k" * 32)
+    looks, shown, idle = [], [], 0
+    monkeypatch.setattr(d.status, "show", lambda user, key, text, **_: shown.append(key))
+    monkeypatch.setattr(d.status, "idle", lambda _user: idle)
+    monkeypatch.setattr(d, "_somebody", lambda _user: looks.append(1) or "nobody")
+    monkeypatch.setattr(d, "_watch", lambda *_: "nobody")
+    posture.away_path(cfg, "can").write_text("20")
+    d.away_step(0, {"can"})
+    looks.clear()
+    idle = 5
+    d.away_step(1201, {"can"})     # typing: the camera stays off
+    idle = 550
+    d.away_step(1801, {"can"})
+    assert not looks and not shown
+    idle = 601                     # ten quiet minutes, not another twenty
+    d.away_step(1852, {"can"})
+    assert len(looks) == 1 and not shown
+    idle = 3                       # back before the second look
+    d.away_step(1873, {"can"})
+    assert len(looks) == 1 and not shown
+    idle = 700
+    d.away_step(2571, {"can"})
+    d.away_step(2592, {"can"})
+    assert len(looks) == 3 and shown == ["away"]
+
+
+def test_input_wait():
+    assert posture.input_wait(None, 20) == 0  # not known: ask the camera
+    assert posture.input_wait(0, 20) == 600 and posture.input_wait(601, 20) == 0
+    assert posture.input_wait(0, 5) == 300  # never longer than the chosen interval
+
+
+def test_idle_file(tmp_path):
+    import os
+    import time
+
+    from sima.status import Status
+    s = Status(tmp_path)
+    assert s.idle("root") is None
+    if os.getuid() != 0:
+        return
+    s.watch_input("root")
+    s.watch_input("root")
+    path = tmp_path / "ui/0.input"
+    assert path.stat().st_mode & 0o777 == 0o600 and s.idle("root") < 5
+    os.utime(path, (time.time() - 900,) * 2)
+    assert 895 < s.idle("root") < 905
+    os.utime(path, (time.time() + 900,) * 2)
+    assert s.idle("root") is None

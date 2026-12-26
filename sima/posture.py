@@ -66,6 +66,7 @@ def look(frames: Iterable, vision, accept=lambda image, face: True,
     return Pose(*(float(np.median([getattr(p, k) for p in poses])) for k in ("y", "size", "roll")))
 
 
+INPUT_COUNTS = 600  # seconds the last use of mouse or keyboard counts as somebody being there
 DARK = 22  # mean brightness; a dark room or a covered lens says nothing about who is there
 
 
@@ -109,6 +110,11 @@ def guard(frames: Iterable, vision, view: View, seconds: float, stop=lambda: Fal
             if count[what] >= enough:
                 return what
     return "nobody"
+
+
+def input_wait(idle: float | None, minutes: float) -> float:
+    """Seconds until it is worth asking the camera, 0 for right now."""
+    return 0 if idle is None else max(0, min(INPUT_COUNTS, minutes * 60) - idle)
 
 
 def judge(now: Pose, upright: Pose, cfg: Config) -> str | None:

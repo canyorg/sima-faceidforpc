@@ -422,6 +422,9 @@ class Daemon:
             client.say(f"camera missing: {p.camera}. For a new one: sudo sima camera trust")
         except CameraError as e:
             client.say(str(e))
+        idle = self.status.idle(user)
+        if idle is not None and posture.load_away(self.cfg, user):
+            client.say(f"mouse or keyboard last used {idle / 60:.0f} min ago")
         client.say("face unlock " + ("ready" if not reason else self.text(reason)))
         client.send("OK")
 
@@ -435,6 +438,7 @@ class Daemon:
             enrolled = 0
         self.status.settings(user, enrolled=enrolled, posture=saved and saved.minutes,
                              away=posture.load_away(self.cfg, user))
+        self.status.watch_input(user)
 
     @staticmethod
     def _minutes(text: str) -> float:
@@ -509,7 +513,7 @@ class Daemon:
         return key
 
     def away_step(self, now: float, present: set[str]) -> None:
-        """Two empty looks, 20 seconds apart, then ask the extension to lock."""
+        """No mouse or keyboard, then two empty looks 20 seconds apart, then lock."""
         for user in set(self._away_due) - present:
             del self._away_due[user]  # locked or logged out: start over afterwards
         for user in present:
@@ -522,6 +526,10 @@ class Daemon:
                 self._somebody(user)
                 self._views.setdefault(user, View())
             if now < self._away_due.setdefault(user, now + minutes * 60):
+                continue
+            if wait := posture.input_wait(self.status.idle(user), minutes):
+                self._away_due[user] = now + wait  # in use, no need for the camera
+                self._away_missing[user] = 0
                 continue
             self._away_due[user] = now + minutes * 60
             seen = self._somebody(user)

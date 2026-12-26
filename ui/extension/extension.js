@@ -16,6 +16,7 @@ const ICON = 44;
 const HIDE_AFTER = {ok: 1200, fail: 3500, posture: 6000};  // ms
 const EXPLAIN = 3500;  // why the countdown was stopped
 const BUSY = 30000;  // input this recent (ms) means somebody may still be there
+const TICK = 20;  // seconds between notes that the mouse or keyboard was used
 const GIVE_UP_AFTER = 20000;                // if the daemon dies mid-scan
 
 export default class SimaExtension extends Extension {
@@ -52,9 +53,35 @@ export default class SimaExtension extends Extension {
             .monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, null);
         this._monitor.connectObject('changed', () => this._read(), this);
         this._read();
+
+        if (!Main.sessionMode.isGreeter) {
+            this._inputFile = Gio.File.new_for_path(`${this._path}.input`);
+            this._noteId = GLib.timeout_add_seconds(GLib.PRIORITY_LOW, TICK, () => {
+                this._noteInput();
+                return GLib.SOURCE_CONTINUE;
+            });
+        }
+    }
+
+    // Tells the daemon when the mouse or keyboard was last used, and nothing else:
+    // the date of an empty file. As long as it is recent, the camera stays off.
+    _noteInput() {
+        const idle = this._idle() / 1000;
+        if (idle > TICK + 1)
+            return;
+        try {
+            this._inputFile.set_attribute_uint64('time::modified',
+                Math.floor(GLib.get_real_time() / 1e6 - idle),
+                Gio.FileQueryInfoFlags.NOFOLLOW_SYMLINKS, null);
+        } catch {
+            // The daemon is not running or is older.
+        }
     }
 
     disable() {
+        if (this._noteId)
+            GLib.source_remove(this._noteId);
+        this._noteId = 0;
         this._monitor?.disconnectObject(this);
         this._monitor?.cancel();
         this._monitor = null;
@@ -90,7 +117,7 @@ export default class SimaExtension extends Extension {
             return;  // nothing published yet
         }
         const age = GLib.get_monotonic_time() / 1e6 - data.time;
-        if (data.time === this._seen || age > 5)
+        if (data.time === this._seen || age > 5 || age < -1)
             return;
         this._seen = data.time;
         if (data.stop && !this._countId && !this._waitId)
