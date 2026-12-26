@@ -62,7 +62,7 @@ gsettings set org.gnome.shell enabled-extensions "['sima@canyorg.github.io']"
 gnome-shell --headless --wayland $NOX --virtual-monitor 1000x600 --unsafe-mode >"$HOME/log" 2>&1 & SHELL_PID=$!
 trap 'kill $GDM $SHELL_PID' EXIT
 ev() { gdbus call --session -d org.gnome.Shell -o /org/gnome/Shell -m org.gnome.Shell.Eval "$1"; }
-move() { X=$((X + 20)); ev "vd.notify_absolute_motion(imports.gi.GLib.get_monotonic_time(),$X,300);1" >/dev/null; }
+move() { X=$((X + 20)); ev "vd.notify_absolute_motion(imports.gi.GLib.get_monotonic_time(),$X,300);1" | grep -v "^(true"; }
 nobody() { python3 -c "
 import sys; sys.path.insert(0, '.')
 from sima.status import Status
@@ -74,7 +74,9 @@ locked() {
 }
 X=100 BAD=0
 sleep 14
-ev "Main.overview.hide(); globalThis.vd=imports.gi.Clutter.get_default_backend().get_default_seat().create_virtual_device(imports.gi.Clutter.InputDeviceType.POINTER_DEVICE);1" >/dev/null
+# Newer versions of GNOME moved the way to the input devices.
+ev "Main.overview.hide(); const C=imports.gi.Clutter; const b=global.stage.context?.get_backend?.() ?? C.get_default_backend(); globalThis.vd=b.get_default_seat().create_virtual_device(C.InputDeviceType.POINTER_DEVICE);1"
+move; sleep 1; echo "        idle after moving the mouse: $(ev "global.backend.get_core_idle_monitor().get_idletime()") ms"
 unlock() { ev "Main.screenShield.deactivate(false);1" >/dev/null; sleep 2; }
 
 move; sleep 1; nobody True; sleep 3; echo "        on screen: $(label)"; sleep 4
