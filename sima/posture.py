@@ -16,6 +16,7 @@ import numpy as np
 
 from .config import Config
 from .files import USER_RE, write_atomic
+from .view import View
 from .vision import Face
 
 FRAMES = 8
@@ -65,20 +66,49 @@ def look(frames: Iterable, vision, accept=lambda image, face: True,
     return Pose(*(float(np.median([getattr(p, k) for p in poses])) for k in ("y", "size", "roll")))
 
 
-def presence(frames: Iterable, vision, stop=lambda: False) -> str:
-    """"here", "nobody" or "unclear". Any face counts as somebody."""
+DARK = 22  # mean brightness; a dark room or a covered lens says nothing about who is there
+
+
+def presence(frames: Iterable, vision, stop=lambda: False, view: View | None = None) -> str:
+    """"here", "nobody", "moved" or "unclear". Any face counts as somebody."""
     start, seen, light = None, 0, 0.0
     for now, image in frames:
         start = start or now
         if stop():
             return "unclear"
-        if vision.detect(image):
+        faces = vision.detect(image)
+        if faces:
+            if view:
+                view.remember(image, faces)
             return "here"
         seen, light = seen + 1, light + float(image.mean())
         if now - start > SECONDS:
             break
-    # A dark room or a covered lens says nothing about who is there.
-    return "nobody" if seen >= 5 and light / seen >= 22 else "unclear"
+    if seen < 5 or light / seen < DARK:
+        return "unclear"
+    return "moved" if view and view.moved(image) else "nobody"
+
+
+def guard(frames: Iterable, vision, view: View, seconds: float, stop=lambda: False) -> str:
+    """Keeps looking during the countdown. Anything but "nobody" stops it."""
+    start, looked, count = None, 0.0, dict.fromkeys(("here", "moved", "unclear"), 0)
+    first = View()
+    for now, image in frames:
+        start = start or now
+        if now - start > seconds or stop():
+            break
+        dark = image.mean() < DARK
+        count["here"] = count["here"] + 1 if vision.detect(image) else 0
+        count["unclear"] = count["unclear"] + 1 if dark else 0
+        if not dark and now - looked >= 0.4:
+            looked = now
+            if not first.known():
+                first.remember(image)
+            count["moved"] = count["moved"] + 1 if view.moved(image) or first.moved(image) else 0
+        for what, enough in (("here", 2), ("moved", 2), ("unclear", 8)):
+            if count[what] >= enough:
+                return what
+    return "nobody"
 
 
 def judge(now: Pose, upright: Pose, cfg: Config) -> str | None:

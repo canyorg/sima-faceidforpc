@@ -86,7 +86,7 @@ Her doğru şifre bir yeni deneme hakkı doğurur. `/etc/sima/config.toml` için
 - **Kopyalanan şifresiz disk.** TPM yoksa anahtar aynı disktedir. TPM varsa da bilgisayarını kendi sistemiyle açan biri ona ulaşabilir. LUKS ve Secure Boot kullan.
 - **Geri yüklenen eski veri.** root yetkisi olan biri eski bir profili geri koyabilir.
 - **SELinux (Fedora).** Giriş ekranının Sima ile konuşmasını sağlayan kural gerekenden geniş, çünkü Sima'nın kendine ait bir SELinux türü yok.
-- **Otomatik kilit bir kolaylıktır.** Kamera kapalı ya da meşgulse veya oda karanlıksa kilitlemez.
+- **Otomatik kilit bir kolaylıktır.** Kamera kapatılmış, çevrilmiş ya da meşgulse, oda karanlıksa veya herhangi bir yüz görünüyorsa kilitlemez.
 - **Sima.exe imzalı değil.** Her sürüme sağlama toplamı eklenir, 0.8.0'dan itibaren GitHub'ın nerede derlendiğini gösteren belgesi de.
 - **Pillow (Windows)** için yayımlanmış, düzeltmesi olmayan bir açık var (CVE-2026-137940). Bozuk hazırlanmış resim dosyalarıyla ilgili. Sima resim dosyası açmıyor.
 

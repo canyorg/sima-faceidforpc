@@ -82,7 +82,7 @@ sudo sima login-indicator enable
 
 ## Windows
 
-Windows sürümü 10 dakikada bir bakar, kimse yoksa ekranı Windows+L gibi kilitler. 5 dakikada bir de duruşuna bakıp dik oturmanı hatırlatır. İkisi de ilk açılışta **açık** gelir; pencereden kapatabilir ya da süresini değiştirebilirsin. Her kontrolde kameranın ışığı yaklaşık iki saniye yanar. Hiçbir şey kaydedilmez.
+Windows sürümü 10 dakikada bir bakar, kimse yoksa ekranı Windows+L gibi kilitler. 5 dakikada bir de duruşuna bakıp dik oturmanı hatırlatır. İkisi de ilk açılışta **açık** gelir; pencereden kapatabilir ya da süresini değiştirebilirsin. Her kontrolde ve kilitlemeden önceki geri sayım boyunca kameranın ışığı yanar. Bir kontrol yaklaşık iki saniye sürer. Hiçbir şey kaydedilmez.
 
 [Sima.exe dosyasını indir](https://github.com/canyorg/sima-faceidforpc/releases/latest) ve çalıştır. Kurulum gerekmez. Dosya imzalı olmadığı için Windows ilk seferde uyarır.
 
@@ -101,8 +101,8 @@ sudo sima away off
 sudo sima posture off
 ```
 
-- Her kontrolde kameranın ışığı yaklaşık iki saniye yanar. Hiçbir şey kaydedilmez.
-- Son 30 saniyede fare ya da klavye kullandıysan, oda karanlıksa ya da kamerayı başka bir program kullanıyorsa ekran kilitlenmez.
+- Her kontrolde ve kilitlemeden önceki geri sayım boyunca kameranın ışığı yanar. Bir kontrol yaklaşık iki saniye sürer. Hiçbir şey kaydedilmez.
+- Son 30 saniyede fare ya da klavye kullandıysan, oda karanlıksa, kamera başka yere bakıyorsa ya da kamerayı başka bir program kullanıyorsa ekran kilitlenmez.
 - Otomatik kilit GNOME simgesine ihtiyaç duyar. GNOME'un kendi ekran kilidini de açık bırak.
 - Kamerayı oynattıktan ya da sandalyeni değiştirdikten sonra `sima posture on` komutunu tekrar çalıştır. Bu bir hatırlatmadır, tıbbi tavsiye değildir.
 
@@ -134,11 +134,19 @@ sudo sima posture off
 
 ## Değişiklikler
 
+**0.8.2**
+
+- Yeni: geri sayım boyunca kamera bakmaya devam ediyor. Biri gelirse ekran açık kalıyor.
+- Yeni: kamera başka yere çevrilmişse Sima bunu anlıyor ve kilitlemiyor. Bunun için arkandaki görüntüyü birkaç yüz nokta olarak, yalnızca bellekte tutuyor. Arkanda düz bir duvar varsa anlayamaz.
+
 **0.8.1**
 
 - Düzeltildi: otomatik kilit. `sudo sima away now` kilitleyeceğini söylüyor ama kilitlemiyordu. Artık 10 saniye geri sayıp kilitliyor.
 - Düzeltildi: kontrolden hemen önce kalktıysan ekran bir sonraki kontrole kadar açık kalıyordu. Sima artık fare ve klavyeye 30 saniye dokunulmamasını bekleyip geri sayıyor.
 - Geri sayarken fareyi oynatırsan ya da GNOME kilitlemeyi reddederse gösterge bunu yazıyor.
+
+<details>
+<summary>Önceki sürümler</summary>
 
 **0.8.0**
 
@@ -147,9 +155,6 @@ sudo sima posture off
 - Yüzün kamerana bağlandı. Güncellemeden sonra şifreni bir kez gir. Yeni kamera ya da USB girişi için: `sudo sima camera trust`.
 - Artık şifre olmadan hiçbir şey öğrenilmiyor, yavaşça uzayan sakal bile.
 - Gösterge kimin sorduğunu yazıyor, örneğin sudo.
-
-<details>
-<summary>Önceki sürümler</summary>
 
 **0.7.0**
 

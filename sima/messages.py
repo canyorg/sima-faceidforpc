@@ -261,6 +261,12 @@ _TEXT = {
         "Niemand da, Bildschirm wird gesperrt",
         "Никого нет, экран блокируется",
     ),
+    "away_moved": (
+        "The camera looks somewhere else, the screen stays open",
+        "Kamera başka yere bakıyor, ekran açık kalıyor",
+        "Die Kamera zeigt woanders hin, der Bildschirm bleibt offen",
+        "Камера смотрит в другую сторону, экран остаётся открытым",
+    ),
     "away_stay": (
         "You moved, the screen stays open",
         "Hareket var, ekran açık kalıyor",

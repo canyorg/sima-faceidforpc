@@ -39,12 +39,16 @@ from .camera import select as select_camera
 from .files import USER_RE, write_atomic
 from .messages import Messages
 from .presence import SCREENS, at_the_console
-from .status import Status
+from .status import LOCK_IN, Status
 from .store import Lockout, Profile, Store, StoreError, Template, load_key
+from .view import View
 
 log = logging.getLogger("simad")
 TOKEN_LIFETIME = 180.0
 SERVICE_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
+# What the camera saw, and what is shown instead of locking.
+STAYS_OPEN = {"here": "away_here", "moved": "away_moved", "unclear": "away_unclear"}
+QUIET = 31  # seconds without input the extension waits for, see BUSY in extension.js
 COMMANDS = ("auth", "confirm", "enroll", "test", "list", "remove", "forget", "wipe", "status",
             "posture", "away", "camera")
 LABEL_RE = re.compile(r"[\w.-]{1,32}")
@@ -96,6 +100,7 @@ class Daemon:
         self._posture_bad: dict[str, int] = {}
         self._away_due: dict[str, float] = {}
         self._away_missing: dict[str, int] = {}
+        self._views: dict[str, View] = {}  # what the camera sees behind each user
         self._lock = threading.RLock()  # guards store, lockout and tokens
         self._tokens: dict[str, tuple[str, float, np.ndarray | None]] = {}
 
@@ -436,16 +441,21 @@ class Daemon:
         return min(120.0, max(1.0, float(text)))
 
     def _somebody(self, user: str) -> str:
+        return self._watch(user, lambda frames, view, stop: posture.presence(
+            frames, self.vision, stop, view), "unclear")
+
+    def _watch(self, user: str, look: Callable, busy: str) -> str:
+        """`busy` is the answer if the camera is in use, for example in a video call."""
         with self._lock:
             expected = self.store.load(user).camera
         if not self._camera_lock.acquire(blocking=False):
-            return "unclear"
+            return busy
         try:
             with self.camera(expected) as cam:
-                return posture.presence(cam.frames(), self.vision,
-                                        lambda: self._camera_wanted > 0)
+                return look(cam.frames(), self._views.setdefault(user, View()),
+                            lambda: self._camera_wanted > 0)
         except CameraError:
-            return "unclear"  # in a video call, for example
+            return busy
         finally:
             self._camera_lock.release()
 
@@ -458,11 +468,12 @@ class Daemon:
         elif action == "off":
             path.unlink(missing_ok=True)
         elif action == "now":
-            key = {"here": "away_here", "nobody": "away"}.get(self._somebody(user), "away_unclear")
+            key = STAYS_OPEN.get(self._somebody(user), "away")
             if key == "away":
-                self._ask_to_lock(user, test=True)
                 client.say(self.text(key))
                 client.say(self.text("away_test"))
+                if key := self._lock_unless_somebody_comes(user, test=True):
+                    client.say(self.text(key))
             else:
                 self.status.show(user, key, self.text(key))
                 client.say(self.text(key))
@@ -471,10 +482,31 @@ class Daemon:
         self.publish(user)
         return client.send("OK")
 
-    def _ask_to_lock(self, user: str, test: bool = False) -> None:
-        """The extension counts down and locks. `test`: although a key was just pressed."""
+    def _lock_unless_somebody_comes(self, user: str, test: bool = False) -> str | None:
+        """The extension counts down and locks. The camera keeps looking until then.
+
+        `test`: count down although a key was just pressed. Returns why it was stopped.
+        """
         self.status.show(user, "away", self.text("away"), test=test,
                          stay=self.text("away_stay"), failed=self.text("away_failed"))
+        # The extension may first wait for the mouse and keyboard to be quiet.
+        seconds = LOCK_IN if test else QUIET + LOCK_IN
+        asked = 0.0
+
+        def look(frames, view, stop):
+            def done() -> bool:
+                nonlocal asked
+                if time.monotonic() - asked > 1:
+                    asked = time.monotonic()
+                    if user not in posture.present_users():
+                        return True  # locked
+                return stop()
+            return posture.guard(frames, self.vision, view, seconds, done)
+        key = STAYS_OPEN.get(self._watch(user, look, "nobody"))
+        if key:
+            log.info("countdown stopped user=%s reason=%s", user, key)
+            self.status.show(user, key, self.text(key), stop=True)
+        return key
 
     def away_step(self, now: float, present: set[str]) -> None:
         """Two empty looks, 20 seconds apart, then ask the extension to lock."""
@@ -485,19 +517,26 @@ class Daemon:
             if minutes is None:
                 self._away_due.pop(user, None)
                 continue
+            if user not in self._views:
+                # Learn what the camera normally sees while somebody is still there.
+                self._somebody(user)
+                self._views.setdefault(user, View())
             if now < self._away_due.setdefault(user, now + minutes * 60):
                 continue
             self._away_due[user] = now + minutes * 60
-            if self._somebody(user) != "nobody":
+            seen = self._somebody(user)
+            if seen != "nobody":
                 self._away_missing[user] = 0
+                if seen == "moved":
+                    self.status.show(user, "away_moved", self.text("away_moved"))
                 continue
             self._away_missing[user] = self._away_missing.get(user, 0) + 1
             if self._away_missing[user] < 2:
                 self._away_due[user] = now + 20
                 continue
             self._away_missing[user] = 0
-            self._ask_to_lock(user)
             log.info("nobody in front of the screen of user=%s", user)
+            self._lock_unless_somebody_comes(user)
 
     def _look(self, user: str) -> posture.Pose | None:
         """One short look. Gives way at once when a login needs the camera."""

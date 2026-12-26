@@ -20,6 +20,7 @@ from PIL import ImageTk
 from sima import posture
 from sima.config import Config
 from sima.messages import Messages
+from sima.view import View
 from sima.vision import Detector
 
 from . import system
@@ -30,6 +31,7 @@ from .texts import TEXT
 KEY_COLOR = "#010203"  # transparent on screen
 BUSY = 30              # seconds since the last input that count as "somebody is here"
 COUNTDOWN = 10
+STAYS_OPEN = {"here": "away_here", "moved": "away_moved", "unclear": "away_unclear"}
 SETTINGS = Path(os.environ.get("APPDATA", ".")) / "Sima" / "settings.json"
 
 
@@ -123,6 +125,10 @@ class App:
         self.config = Config()
         self.detector = Detector(resource("models"))
         self.camera_lock = threading.Lock()
+        self.view = View()  # what the camera sees behind the user
+        self.looked = False
+        self.stopped = threading.Event()  # the countdown is over, one way or the other
+        self.stopped.set()
         self.calls: queue.Queue = queue.Queue()
         self.away, self.posture = Reminder(), Reminder()
         self.stopping = threading.Event()
@@ -251,7 +257,7 @@ class App:
 
     def presence(self) -> str:
         try:
-            return posture.presence(frames(self.settings.camera), self.detector)
+            return posture.presence(frames(self.settings.camera), self.detector, view=self.view)
         except CameraError:
             return "unclear"  # in a video call, for example
 
@@ -296,27 +302,44 @@ class App:
         def work() -> None:
             seen = self.presence()
             if seen == "nobody":
-                self.ui(lambda: self.count_down(force=True))
+                self.lock_unless_somebody_comes(force=True)
             else:
-                key = "away_here" if seen == "here" else "away_unclear"
-                self.ui(lambda: self.overlay.show(self.message(key),
-                                                  "ok" if seen == "here" else "away", 4))
+                self.ui(lambda: self.explain(seen))
         self._background(work)
 
+    def explain(self, seen: str) -> None:
+        self.overlay.show(self.message(STAYS_OPEN[seen]), "ok" if seen == "here" else "away", 4)
+
+    def lock_unless_somebody_comes(self, force: bool = False) -> None:
+        """Counts down while the camera keeps looking. Runs on a background thread."""
+        self.stopped.clear()
+        self.ui(lambda: self.count_down(force))
+        try:
+            seen = posture.guard(frames(self.settings.camera), self.detector, self.view,
+                                 COUNTDOWN, self.stopped.is_set)
+        except CameraError:
+            return
+        if seen != "nobody" and not self.stopped.is_set():
+            self.stopped.set()
+            self.ui(lambda: self.explain(seen))
+
     def count_down(self, force: bool = False, left: int = COUNTDOWN, start: float = 0) -> None:
+        if self.stopped.is_set():
+            return  # the camera saw somebody
         start = start or time.monotonic()
-        if not force and not self.settings.away_on:  # switched off in the meantime
-            return self.overlay.hide()
         idle, passed = system.idle_seconds(), time.monotonic() - start
-        if (not force and passed < 0.5 and idle < BUSY) or (passed > 0.5 and idle < passed - 0.3):
-            return self.overlay.hide()  # somebody is here after all
-        if left == 0:
+        if ((not force and not self.settings.away_on)  # switched off in the meantime
+                or (not force and passed < 0.5 and idle < BUSY)
+                or (passed > 0.5 and idle < passed - 0.3)):  # somebody is here after all
+            self.stopped.set()
+            self.overlay.hide()
+        elif left == 0:
+            self.stopped.set()
             self.overlay.hide()
             system.lock()
-            return None
-        self.overlay.show(f"{self.message('away')} ({left})", "away", 2)
-        self.root.after(1000, lambda: self.count_down(force, left - 1, start))
-        return None
+        else:
+            self.overlay.show(f"{self.message('away')} ({left})", "away", 2)
+            self.root.after(1000, lambda: self.count_down(force, left - 1, start))
 
     def step(self, now: float) -> None:
         """One pass of the background loop."""
@@ -325,8 +348,12 @@ class App:
             self.away.reset()
             self.posture.reset()
             return
+        if s.away_on and not self.looked:
+            # Learn what the camera normally sees while somebody is still there.
+            self.looked = True
+            self.presence()
         if s.away_on and self.away.step(now, s.away_minutes, lambda: self.presence() == "nobody"):
-            self.ui(self.count_down)
+            self.lock_unless_somebody_comes()
         if s.posture_on and not s.upright:
             # The upright position could not be saved. Try again later, with somebody there.
             if self.learn_due is None:

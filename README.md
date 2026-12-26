@@ -82,7 +82,7 @@ sudo sima login-indicator enable
 
 ## Windows
 
-The Windows version locks the screen, like Windows+L, when nobody has been there at a check (every 10 minutes), and reminds you to sit up straight (every 5 minutes). Both are **on** from the first start and can be switched off or changed in the window. The camera light goes on for about two seconds at each check. Nothing is recorded.
+The Windows version locks the screen, like Windows+L, when nobody has been there at a check (every 10 minutes), and reminds you to sit up straight (every 5 minutes). Both are **on** from the first start and can be switched off or changed in the window. The camera light goes on for about two seconds at each check, and during the countdown before locking. Nothing is recorded.
 
 [Download Sima.exe](https://github.com/canyorg/sima-faceidforpc/releases/latest) and run it. It needs no installation. The file is not signed, so Windows shows a warning the first time.
 
@@ -101,8 +101,8 @@ sudo sima away off
 sudo sima posture off
 ```
 
-- The camera light goes on for about two seconds at each check. Nothing is recorded.
-- The screen is not locked if you used the mouse or keyboard in the last 30 seconds, if the room is dark, or if another program is using the camera.
+- The camera light goes on for about two seconds at each check, and during the countdown before locking. Nothing is recorded.
+- The screen is not locked if you used the mouse or keyboard in the last 30 seconds, if the room is dark, if the camera points somewhere else, or if another program is using the camera.
 - Automatic locking needs the GNOME indicator. Keep GNOME's own screen lock switched on as well.
 - Run `sima posture on` again after moving the camera or changing your chair. It is a nudge, not medical advice.
 
@@ -134,11 +134,19 @@ All commands except `sima-setup` need `sudo`. Settings are in `/etc/sima/config.
 
 ## Changes
 
+**0.8.2**
+
+- New: the camera keeps looking during the countdown. If somebody comes, the screen stays open.
+- New: if the camera is turned to look somewhere else, Sima notices and does not lock. For this it remembers the background behind you as a few hundred points, in memory only. With a plain wall behind you it cannot tell.
+
 **0.8.1**
 
 - Fixed: automatic locking. `sudo sima away now` said that it locks but never did. It now counts down 10 seconds and locks.
 - Fixed: if you left shortly before a check, the screen stayed open until the next one. Sima now waits until there has been no input for 30 seconds and then counts down.
 - If you move the mouse during the countdown, or GNOME refuses to lock, the indicator says so.
+
+<details>
+<summary>Earlier versions</summary>
 
 **0.8.0**
 
@@ -147,9 +155,6 @@ All commands except `sima-setup` need `sudo`. Settings are in `/etc/sima/config.
 - Your face is tied to your camera. After the update, enter your password once. For a new camera or USB socket: `sudo sima camera trust`.
 - Nothing is learned without the password any more, not even a slowly growing beard.
 - The indicator says who is asking, for example sudo.
-
-<details>
-<summary>Earlier versions</summary>
 
 **0.7.0**
 

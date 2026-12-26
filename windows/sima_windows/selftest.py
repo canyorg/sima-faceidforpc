@@ -13,6 +13,8 @@ import cv2
 import numpy as np
 from PIL import ImageGrab
 
+from sima.vision import Detector
+
 from . import app as app_module
 from . import system
 from .texts import TEXT
@@ -40,11 +42,26 @@ def _run(out: Path, video: str, note) -> None:
     clip = cv2.VideoCapture(video)
     clip.set(cv2.CAP_PROP_POS_FRAMES, 300)
     people = [clip.read()[1] for _ in range(20)]
-    empty = [np.full((480, 640, 3), 120, np.uint8)] * 40
+    # The clip has a plain wall. Put a pattern around the person, then take the person away.
+    x, y, w, h = Detector(app_module.resource("models")).detect(people[0])[0].box
+    left, right = max(0, int(x - w)), int(x + 2 * w)
+
+    def pattern(seed: int):
+        blocks = np.random.default_rng(seed).integers(0, 255, (60, 80, 3), np.uint8)
+        return cv2.resize(blocks, people[0].shape[1::-1], interpolation=cv2.INTER_NEAREST)
+    room = pattern(1)
+    for image in people:
+        image[:, :left], image[:, right:] = room[:, :left], room[:, right:]
+    room[:, left:right] = 120
+    empty = [room] * 40
+    elsewhere = [pattern(2)] * 40
     scene = people
+    then: list = []  # what the camera shows after the next look
 
     def fake(_index):
-        for i, image in enumerate(scene * 3):
+        nonlocal scene
+        now, scene = scene, then.pop() if then else scene
+        for i, image in enumerate(now * 4):
             yield 100 + i / 12, image
     app_module.frames = fake
 
@@ -158,6 +175,16 @@ def _run(out: Path, video: str, note) -> None:
             spin(12)
             note("recent input prevents it", len(locked) == 1)
             idle[0] = 100.0
+            for what, comes, text in (("somebody coming", people, "away_here"),
+                                      ("turning the camera", elsewhere, "away_moved")):
+                scene = empty
+                a.try_away()
+                then.append(comes)
+                spin(5)
+                note(f"{what} stops the countdown", a.overlay.text == a.message(text),
+                     a.overlay.text)
+                spin(8)
+                note(f"no lock after {what}", len(locked) == 1)
             saved = app_module.Settings.load(path)
             note("settings survive", saved.upright is not None, saved)
         a.vars["away"][0].set(True)

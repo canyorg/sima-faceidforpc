@@ -86,7 +86,7 @@ Jedes richtige Passwort erlaubt einen neuen Versuch. `challenge_steps = 3` in `/
 - **Eine kopierte, unverschlüsselte Festplatte.** Ohne TPM liegt der Schlüssel auf derselben Platte. Auch mit TPM kann ihn jemand erreichen, der deinen Rechner mit einem eigenen System startet. Nutze LUKS und Secure Boot.
 - **Zurückgespielte alte Daten.** Wer Root-Rechte hat, kann ein älteres Profil wiederherstellen.
 - **SELinux (Fedora).** Die Regel, über die der Anmeldebildschirm Sima erreicht, ist weiter als nötig, weil Sima keinen eigenen SELinux-Typ hat.
-- **Automatisches Sperren ist eine Bequemlichkeit.** Bei verdeckter oder belegter Kamera oder im Dunkeln sperrt es nicht.
+- **Automatisches Sperren ist eine Bequemlichkeit.** Bei verdeckter, weggedrehter oder belegter Kamera, im Dunkeln oder wenn irgendein Gesicht zu sehen ist, sperrt es nicht.
 - **Sima.exe ist nicht signiert.** Jede Version hat eine Prüfsumme, ab 0.8.0 auch einen Nachweis von GitHub, wo sie gebaut wurde.
 - **Pillow (Windows)** hat eine veröffentlichte Lücke ohne Korrektur (CVE-2026-137940). Sie betrifft manipulierte Bilddateien. Sima öffnet keine.
 

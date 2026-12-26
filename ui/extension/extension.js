@@ -14,6 +14,7 @@ import {drawMark} from './mark.js';
 
 const ICON = 44;
 const HIDE_AFTER = {ok: 1200, fail: 3500, posture: 6000};  // ms
+const EXPLAIN = 3500;  // why the countdown was stopped
 const BUSY = 30000;  // input this recent (ms) means somebody may still be there
 const GIVE_UP_AFTER = 20000;                // if the daemon dies mid-scan
 
@@ -92,10 +93,12 @@ export default class SimaExtension extends Extension {
         if (data.time === this._seen || age > 5)
             return;
         this._seen = data.time;
+        if (data.stop && !this._countId && !this._waitId)
+            return;  // nothing to stop, for example because the mouse was moved
         if (data.state === 'away')
             this._nobody(data);
         else if (data.text)
-            this._show(data.state, data.text);
+            this._show(data.state, data.text, data.stop ? EXPLAIN : undefined);
         else
             this._hide();
     }
@@ -134,7 +137,7 @@ export default class SimaExtension extends Extension {
             // Any key or mouse movement since the start keeps the screen open.
             if (this._idle() < (GLib.get_monotonic_time() - start) / 1000) {
                 this._countId = 0;
-                this._show('ok', data.stay);
+                this._show('ok', data.stay, EXPLAIN);
                 return GLib.SOURCE_REMOVE;
             }
             this._label.text = `${text} (${--left})`;
@@ -150,7 +153,7 @@ export default class SimaExtension extends Extension {
         });
     }
 
-    _show(state, text) {
+    _show(state, text, hideAfter = HIDE_AFTER[state] ?? GIVE_UP_AFTER) {
         this._stopTimers();
         if (state !== this._state || !this._pill.visible)
             this._since = GLib.get_monotonic_time();
@@ -172,7 +175,7 @@ export default class SimaExtension extends Extension {
             return GLib.SOURCE_CONTINUE;
         });
         this._hideId = GLib.timeout_add(GLib.PRIORITY_DEFAULT,
-            HIDE_AFTER[state] ?? GIVE_UP_AFTER, () => {
+            hideAfter, () => {
                 this._hideId = 0;
                 this._hide();
                 return GLib.SOURCE_REMOVE;

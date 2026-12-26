@@ -82,7 +82,7 @@ sudo sima login-indicator enable
 
 ## Windows
 
-Die Windows-Version prüft alle 10 Minuten, ob jemand da ist, und sperrt sonst den Bildschirm wie mit Windows+L. Alle 5 Minuten prüft sie deine Haltung und erinnert ans gerade Sitzen. Beides ist ab dem ersten Start **an** und lässt sich im Fenster ausschalten oder ändern. Bei jeder Prüfung leuchtet die Kamera etwa zwei Sekunden. Nichts wird aufgezeichnet.
+Die Windows-Version prüft alle 10 Minuten, ob jemand da ist, und sperrt sonst den Bildschirm wie mit Windows+L. Alle 5 Minuten prüft sie deine Haltung und erinnert ans gerade Sitzen. Beides ist ab dem ersten Start **an** und lässt sich im Fenster ausschalten oder ändern. Die Kamera leuchtet bei jeder Prüfung etwa zwei Sekunden und während des Countdowns vor dem Sperren. Nichts wird aufgezeichnet.
 
 [Sima.exe herunterladen](https://github.com/canyorg/sima-faceidforpc/releases/latest) und starten. Keine Installation nötig. Die Datei ist nicht signiert, deshalb warnt Windows beim ersten Mal.
 
@@ -101,8 +101,8 @@ sudo sima away off
 sudo sima posture off
 ```
 
-- Bei jeder Prüfung leuchtet die Kamera etwa zwei Sekunden. Nichts wird aufgezeichnet.
-- Der Bildschirm wird nicht gesperrt, wenn du in den letzten 30 Sekunden Maus oder Tastatur benutzt hast, wenn es dunkel ist oder ein anderes Programm die Kamera nutzt.
+- Die Kamera leuchtet bei jeder Prüfung etwa zwei Sekunden und während des Countdowns vor dem Sperren. Nichts wird aufgezeichnet.
+- Der Bildschirm wird nicht gesperrt, wenn du in den letzten 30 Sekunden Maus oder Tastatur benutzt hast, wenn es dunkel ist, die Kamera woanders hin zeigt oder ein anderes Programm die Kamera nutzt.
 - Das automatische Sperren braucht die GNOME-Anzeige. Lass auch die Bildschirmsperre von GNOME eingeschaltet.
 - Nach dem Verschieben der Kamera oder einem Stuhlwechsel `sima posture on` erneut ausführen. Das ist eine Erinnerung, kein medizinischer Rat.
 
@@ -134,11 +134,19 @@ Alle Befehle außer `sima-setup` brauchen `sudo`. Die Einstellungen stehen in `/
 
 ## Änderungen
 
+**0.8.2**
+
+- Neu: Während des Countdowns schaut die Kamera weiter. Kommt jemand, bleibt der Bildschirm offen.
+- Neu: Zeigt die Kamera woanders hin, merkt Sima das und sperrt nicht. Dafür behält es den Hintergrund hinter dir als einige hundert Punkte, nur im Arbeitsspeicher. Vor einer leeren Wand kann es das nicht erkennen.
+
 **0.8.1**
 
 - Behoben: automatisches Sperren. `sudo sima away now` kündigte die Sperre an, sperrte aber nie. Jetzt zählt es 10 Sekunden herunter und sperrt.
 - Behoben: Wer kurz vor einer Prüfung wegging, ließ den Bildschirm bis zur nächsten offen. Sima wartet jetzt, bis 30 Sekunden lang keine Eingabe kam, und zählt dann herunter.
 - Bewegst du beim Countdown die Maus oder verweigert GNOME die Sperre, sagt die Anzeige das.
+
+<details>
+<summary>Frühere Versionen</summary>
 
 **0.8.0**
 
@@ -147,9 +155,6 @@ Alle Befehle außer `sima-setup` brauchen `sudo`. Die Einstellungen stehen in `/
 - Dein Gesicht ist an deine Kamera gebunden. Gib nach dem Update einmal dein Passwort ein. Bei neuer Kamera oder anderem USB-Anschluss: `sudo sima camera trust`.
 - Ohne Passwort wird nichts mehr gelernt, auch kein langsam wachsender Bart.
 - Die Anzeige sagt, wer fragt, zum Beispiel sudo.
-
-<details>
-<summary>Frühere Versionen</summary>
 
 **0.7.0**
 

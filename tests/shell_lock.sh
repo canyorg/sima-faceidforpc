@@ -67,6 +67,10 @@ nobody() { python3 -c "
 import sys; sys.path.insert(0, '.')
 from sima.status import Status
 Status('/run/sima').show('root', 'away', 'Nobody', test=$1, stay='Stays open', failed='Not locked')"; }
+camera() { python3 -c "
+import sys; sys.path.insert(0, '.')
+from sima.status import Status
+Status('/run/sima').show('root', 'away_here', 'I see you', stop=True)"; }
 label() { ev "Main.layoutManager._trackedActors.map(a => a.actor).filter(a => a.visible && a.get_children?.()[1]?.text).map(a => a.get_children()[1].text).join()"; }
 locked() {
     case $(ev "String(Main.screenShield?.locked)") in *'"true"'*) got=yes ;; *) got=no ;; esac
@@ -79,14 +83,20 @@ ev "Main.overview.hide(); const C=imports.gi.Clutter; const b=global.stage.conte
 move; sleep 1; echo "        idle after moving the mouse: $(ev "global.backend.get_core_idle_monitor().get_idletime()") ms"
 unlock() { ev "Main.screenShield.deactivate(false);1" >/dev/null; sleep 2; }
 
+locked "before anything" no
 move; sleep 1; nobody True; sleep 3; echo "        on screen: $(label)"; sleep 4
 locked "test, 7 seconds in" no; sleep 6
 locked "test right after using the mouse" yes; unlock
 move; sleep 1; nobody True; sleep 4; move; sleep 2; echo "        on screen: $(label)"; sleep 8
 locked "test, mouse moved during the countdown" no
+move; sleep 1; nobody True; sleep 4; camera; sleep 1; echo "        on screen: $(label)"; sleep 9
+locked "test, somebody came during the countdown" no
+move; sleep 20; nobody False; sleep 5; camera; sleep 22
+locked "real, somebody came while waiting" no
 move; sleep 20; nobody False; sleep 5
 locked "real, left 25 seconds ago" no; sleep 20
 locked "real, left 45 seconds ago" yes; unlock
+camera; sleep 1; echo "        on screen, nothing to stop: $(label)"
 move; sleep 5; nobody False; sleep 15; move; sleep 24
 locked "real, came back" no
 ev "Main.screenShield.lock = () => {};1" >/dev/null  # as with locking switched off

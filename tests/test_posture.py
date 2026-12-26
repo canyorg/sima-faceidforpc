@@ -73,12 +73,15 @@ def test_away_needs_two_empty_looks(tmp_path, monkeypatch):
     shown, looks = [], []
     monkeypatch.setattr(d.status, "show", lambda user, key, text, **_: shown.append(key))
     monkeypatch.setattr(d, "_somebody", lambda _user: looks.append(1) or seen)
+    monkeypatch.setattr(d, "_watch", lambda *_: "nobody")  # nobody comes during the countdown
     seen = "nobody"
     d.away_step(0, {"can"})
     d.away_step(9999, {"can"})
     assert not looks  # off unless switched on
     posture.away_path(cfg, "can").write_text("20")
     d.away_step(0, {"can"})
+    assert len(looks) == 1  # learns the normal view
+    looks.clear()
     d.away_step(1199, {"can"})
     assert not looks
     d.away_step(1201, {"can"})
@@ -93,6 +96,9 @@ def test_away_needs_two_empty_looks(tmp_path, monkeypatch):
     d.away_step(2700, {"can"})
     d.away_step(2721, {"can"})
     assert shown == ["away"]
+    seen = "moved"
+    d.away_step(4000, {"can"})
+    assert shown == ["away", "away_moved"]
 
 
 def test_presence():
@@ -124,3 +130,65 @@ def test_window_commands_are_limited():
         assert UI_COMMAND.fullmatch(good)
     for bad in ("scan x", "wipe", "away on 20 x", "away now", "posture on -1", "away on 20\nWIPE"):
         assert not UI_COMMAND.fullmatch(bad)
+
+
+def room(seed, dark=1.0, noise=0):
+    """A made-up room with enough corners to recognize it by."""
+    rng = np.random.default_rng(seed)
+    image = np.full((480, 640, 3), 150, np.uint8)
+    for _ in range(160):
+        x, y = int(rng.integers(0, 620)), int(rng.integers(0, 460))
+        w, h = (int(v) for v in rng.integers(8, 70, 2))
+        image[y:y + h, x:x + w] = rng.integers(30, 255, 3)
+    grain = np.random.default_rng(noise).normal(0, 4, image.shape)
+    return np.clip(image * dark + grain, 0, 255).astype(np.uint8)
+
+
+def test_view():
+    from sima.view import View
+    view = View()
+    assert not view.moved(room(1))  # nothing to compare with yet
+    view.remember(np.full((480, 640, 3), 120, np.uint8))
+    assert not view.known()  # a plain wall says nothing
+    view.remember(room(1))
+    assert not view.moved(room(1, 0.5, noise=2)) and view.moved(room(2))
+    assert view.moved(np.full((480, 640, 3), 120, np.uint8))
+
+
+def test_countdown_is_stopped():
+    from sima.view import View
+
+    class V:
+        def detect(self, image):
+            return [1] if image[0, 0, 0] == 7 else []
+    view = View()
+    view.remember(room(1))
+    person = room(1)
+    person[0, 0] = 7
+    empty, other = room(1, noise=3), room(2)
+    empty[0, 0] = other[0, 0] = 9
+
+    def guard(*parts, stop=lambda: False, view=view):
+        images = [image for image, n in parts for _ in range(n)]
+        return posture.guard(((1 + i / 10, x) for i, x in enumerate(images)), V(), view, 10, stop)
+    assert guard((empty, 200)) == "nobody"
+    assert guard((empty, 50), (person, 1), (empty, 100)) == "nobody"  # a single false alarm
+    assert guard((empty, 90), (person, 5)) == "here"
+    assert guard((empty, 105), (person, 5)) == "nobody"  # too late
+    assert guard((empty, 50), (other, 20)) == "moved"
+    assert guard((empty, 50), (other, 20), view=View()) == "moved"  # noticed without knowing it
+    assert guard((empty, 50), (empty // 20, 20)) == "unclear"
+    assert guard((other, 50), stop=lambda: True) == "nobody"
+
+
+def test_countdown_messages(tmp_path, monkeypatch):
+    cfg = Config(state_dir=str(tmp_path), run_dir=str(tmp_path), language="en")
+    d = Daemon(cfg, None, b"k" * 32)
+    shown = []
+    monkeypatch.setattr(d.status, "show", lambda user, key, text, **x: shown.append((key, x)))
+    for seen, key in (("here", "away_here"), ("moved", "away_moved"), ("nobody", None)):
+        shown.clear()
+        monkeypatch.setattr(d, "_watch", lambda *_, seen=seen: seen)
+        assert d._lock_unless_somebody_comes("can", test=True) == key
+        assert shown[0][0] == "away" and shown[0][1]["test"]
+        assert shown[1:] == ([(key, {"stop": True})] if key else [])

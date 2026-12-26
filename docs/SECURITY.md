@@ -86,7 +86,7 @@ Every correct password allows one new attempt. `challenge_steps = 3` in `/etc/si
 - **A copied, unencrypted disk.** Without a TPM the key is on the same disk. With one, someone who starts your computer from their own system may still reach it. Use LUKS and Secure Boot.
 - **Restored old data.** Someone with root rights can put back an older profile.
 - **SELinux (Fedora).** The rule that lets the login screen talk to Sima is broader than necessary, because Sima has no SELinux type of its own.
-- **Automatic locking is a convenience.** With a covered or busy camera or a dark room it does not lock.
+- **Automatic locking is a convenience.** With a covered, turned or busy camera, in a dark room or if any face is in view, it does not lock.
 - **Sima.exe is not signed.** A checksum is attached to each release, from 0.8.0 on also a statement by GitHub about where it was built.
 - **Pillow (Windows)** has one published flaw without a fix (CVE-2026-137940). It concerns manipulated image files. Sima opens none.
 
