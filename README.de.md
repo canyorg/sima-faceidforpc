@@ -37,6 +37,48 @@ Das sagt die Anzeige oben am Bildschirm:
 - **Erst das Passwort.** Nach einem Neustart, nach 72 Stunden und nach fünf Fehlversuchen.
 - **Vier Sprachen.** Deutsch, Englisch, Türkisch und Russisch, passend zur Systemsprache.
 
+## So funktioniert es
+
+### Entsperren mit dem Gesicht
+
+1. Du startest `sudo` oder weckst den Sperrbildschirm. Sima schaltet die Kamera ein und zeigt oben auf dem Bildschirm ein kleines Gesicht.
+2. Es vergleicht dein Gesicht mit dem gespeicherten und prüft, dass es kein Foto und kein Bildschirm ist.
+3. Du sollst zweimal den Kopf drehen, jedes Mal in eine zufällige Richtung. Ein Foto kann das nicht, und ein vorbereitetes Video müsste die Richtung erraten.
+4. Passt alles, wird entsperrt. Wenn nicht, gibst du wie gewohnt dein Passwort ein.
+
+Nach einem Neustart, nach 72 Stunden und nach fünf Fehlversuchen fragt Sima zuerst nach dem Passwort. Ist eine Drehung falsch, fehlt sie oder brichst du ab, fragt es sofort danach.
+
+Siehst du anders aus, zum Beispiel mit neuer Brille, ist Sima vielleicht unsicher und fragt nach dem Passwort. War es richtig, merkt es sich dieses Aussehen.
+
+### Sperren, wenn du weggehst
+
+```mermaid
+flowchart TD
+    A[Zeit für eine Prüfung] --> B{Maus oder Tastatur in den<br>letzten 10 Minuten benutzt?}
+    B -- ja --> O[Bildschirm bleibt offen,<br>Kamera bleibt aus]
+    B -- nein --> C{Sieht die Kamera<br>jemanden?}
+    C -- ja --> P[Bildschirm bleibt offen]
+    C -- "nein, zweimal hintereinander" --> D[10 Sekunden Countdown]
+    D -- "jemand kommt oder<br>die Maus bewegt sich" --> P
+    D -- niemand --> L[Bildschirm wird gesperrt]
+```
+
+Liest du oder schaust du einen Film, ohne etwas anzufassen, sieht dich die Kamera und der Bildschirm bleibt offen. Er bleibt auch offen, wenn es dunkel ist oder die Kamera woanders hin gedreht wurde. Das erkennt Sima am Hintergrund hinter dir.
+
+### Gerade sitzen
+
+Beim Einschalten merkt sich Sima, wie hoch und wie groß dein Gesicht im Bild ist. Später vergleicht es und meldet sich, wenn du zweimal hintereinander zusammengesunken sitzt, zu nah bist oder den Kopf schief hältst.
+
+### Was gespeichert wird
+
+| | |
+|---|---|
+| Dein Gesicht | Als verschlüsselte Zahlen, nur auf diesem Computer |
+| Deine gerade Haltung | Drei Zahlen |
+| Der Hintergrund hinter dir | Einige hundert Punkte, nur im Arbeitsspeicher, nach einem Neustart weg |
+| Maus und Tastatur | Nur wann sie zuletzt benutzt wurden, nie was du tippst |
+| Bilder und Videos | Nie |
+
 ## Voraussetzungen
 
 - Fedora 43 und 44, Ubuntu 24.04, 26.04 und 26.10 oder Debian 13. Die Installation wird auf allen getestet.

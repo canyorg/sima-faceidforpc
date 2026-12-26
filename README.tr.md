@@ -37,6 +37,48 @@ Ekranın üstündeki simgenin söyledikleri:
 - **Önce şifre.** Yeniden başlatınca, 72 saat sonra ve beş başarısız denemeden sonra şifre ister.
 - **Dört dil.** Türkçe, İngilizce, Almanca ve Rusça. Sistem diline göre seçilir.
 
+## Nasıl çalışır
+
+### Yüzle açma
+
+1. `sudo` çalıştırırsın ya da kilit ekranını uyandırırsın. Sima kamerayı açar ve ekranın üstünde küçük bir yüz gösterir.
+2. Yüzünü kayıtlı olanla karşılaştırır, fotoğraf ya da ekran olmadığını kontrol eder.
+3. Başını iki kez çevirmeni ister, her seferinde rastgele bir yöne. Fotoğraf bunu yapamaz, hazır bir videonun da yönü tutturması gerekir.
+4. Her şey uyuyorsa açılır. Uymuyorsa şifreni her zamanki gibi yazarsın.
+
+Bilgisayar yeniden başladıktan sonra, 72 saatte bir ve beş başarısız denemeden sonra önce şifre istenir. Yanlış, eksik ya da iptal edilen bir dönüşten sonra ise şifre hemen istenir.
+
+Görünümün değiştiyse, örneğin yeni gözlük taktıysan, Sima emin olamayıp şifre isteyebilir. Şifre doğruysa o halini de hatırlar.
+
+### Uzaklaşınca kilitleme
+
+```mermaid
+flowchart TD
+    A[Kontrol zamanı] --> B{Son 10 dakikada fare ya da<br>klavye kullanıldı mı?}
+    B -- evet --> O[Ekran açık kalır,<br>kamera açılmaz]
+    B -- hayır --> C{Kamera birini<br>görüyor mu?}
+    C -- evet --> P[Ekran açık kalır]
+    C -- "hayır, üst üste iki kez" --> D[10 saniye geri sayım]
+    D -- "biri gelir ya da<br>fare oynar" --> P
+    D -- kimse yok --> L[Ekran kilitlenir]
+```
+
+Yani hiçbir şeye dokunmadan okuyor ya da film izliyorsan kamera seni görür ve ekran açık kalır. Oda karanlıksa ya da kamera başka yere çevrilmişse de kilitlenmez. Sima bunu arkandaki görüntüden anlar.
+
+### Dik oturma uyarısı
+
+Bunu açtığında Sima yüzünün görüntüde ne kadar yüksekte ve ne kadar büyük olduğunu not eder. Sonra karşılaştırır; üst üste iki kez çökmüş, ekrana yaklaşmış ya da başını eğmişsen haber verir.
+
+### Neler saklanır
+
+| | |
+|---|---|
+| Yüzün | Şifrelenmiş sayılar olarak, yalnızca bu bilgisayarda |
+| Dik oturuşun | Üç sayı |
+| Arkandaki görüntü | Birkaç yüz nokta, yalnızca bellekte, yeniden başlatınca silinir |
+| Fare ve klavye | Yalnızca en son ne zaman kullanıldıkları, ne yazdığın asla |
+| Fotoğraf ve video | Hiçbir zaman |
+
 ## Gerekenler
 
 - Fedora 43 ve 44, Ubuntu 24.04, 26.04 ve 26.10 ya da Debian 13. Kurulum bunların hepsinde test edilir.

@@ -37,6 +37,48 @@ What the indicator at the top of the screen says:
 - **Password first.** After a restart, after 72 hours and after five failures.
 - **Four languages.** English, Turkish, German and Russian, chosen from your system language.
 
+## How it works
+
+### Unlocking with your face
+
+1. You run `sudo` or wake the lock screen. Sima switches the camera on and shows a small face at the top of the screen.
+2. It compares your face with the saved one and checks that it is not a photo or a screen.
+3. It asks you to turn your head twice, each time to a random side. A photo cannot do that, and a prepared video would have to guess.
+4. If everything fits, it opens. If not, you type your password as usual.
+
+After a restart, after 72 hours and after five failed attempts, Sima asks for the password first. If a turn is wrong, missing or cancelled, it asks for the password right away.
+
+If you look different, for example with new glasses, Sima may be unsure and ask for the password. When it is right, that look is remembered.
+
+### Locking when you walk away
+
+```mermaid
+flowchart TD
+    A[Time for a check] --> B{Mouse or keyboard used<br>in the last 10 minutes?}
+    B -- yes --> O[Screen stays open,<br>camera stays off]
+    B -- no --> C{Does the camera<br>see somebody?}
+    C -- yes --> P[Screen stays open]
+    C -- "no, twice in a row" --> D[10 second countdown]
+    D -- "somebody comes or<br>the mouse moves" --> P
+    D -- nobody --> L[Screen locks]
+```
+
+So if you read or watch a film without touching anything, the camera sees you and the screen stays open. It also stays open if the room is dark or the camera has been turned to look somewhere else. Sima recognizes that by the background behind you.
+
+### Sitting up straight
+
+When you switch this on, Sima notes how high and how large your face is in the picture. Later it compares, and tells you if you slump, lean in or tilt your head twice in a row.
+
+### What is saved
+
+| | |
+|---|---|
+| Your face | As encrypted numbers, on this computer only |
+| Your upright position | Three numbers |
+| The background behind you | A few hundred points, in memory only, gone after a restart |
+| Mouse and keyboard | Only when they were last used, never what you type |
+| Pictures and videos | Never |
+
 ## Requirements
 
 - Fedora 43 and 44, Ubuntu 24.04, 26.04 and 26.10, or Debian 13. Installation is tested on each of them.
