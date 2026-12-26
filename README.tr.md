@@ -134,6 +134,12 @@ sudo sima posture off
 
 ## Değişiklikler
 
+**0.8.1**
+
+- Düzeltildi: otomatik kilit. `sudo sima away now` kilitleyeceğini söylüyor ama kilitlemiyordu. Artık 10 saniye geri sayıp kilitliyor.
+- Düzeltildi: kontrolden hemen önce kalktıysan ekran bir sonraki kontrole kadar açık kalıyordu. Sima artık fare ve klavyeye 30 saniye dokunulmamasını bekleyip geri sayıyor.
+- Geri sayarken fareyi oynatırsan ya da GNOME kilitlemeyi reddederse gösterge bunu yazıyor.
+
 **0.8.0**
 
 - **Güvenlik güncellemesi, lütfen kur.** Bütün kod incelendi, on zayıflık bulundu ve hepsi düzeltildi. Ayrıntılar: [güvenlik raporu](docs/SECURITY.tr.md).
@@ -142,14 +148,14 @@ sudo sima posture off
 - Artık şifre olmadan hiçbir şey öğrenilmiyor, yavaşça uzayan sakal bile.
 - Gösterge kimin sorduğunu yazıyor, örneğin sudo.
 
+<details>
+<summary>Önceki sürümler</summary>
+
 **0.7.0**
 
 - Projenin yeni adı sima-faceidforpc, çünkü artık yalnızca Linux'ta çalışmıyor.
 - Windows: iki yardımcı da ilk açılışta açık gelir; otomatik kilit 10, duruş uyarısı 5 dakikada bir. İkisi de pencereden kapatılabilir.
 - Windows: ilk açılışta Sima dik oturmanı ister ve o halini kaydeder. Seni göremezse sonra tekrar dener.
-
-<details>
-<summary>Önceki sürümler</summary>
 
 **0.6.0**
 

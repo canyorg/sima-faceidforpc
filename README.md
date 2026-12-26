@@ -134,6 +134,12 @@ All commands except `sima-setup` need `sudo`. Settings are in `/etc/sima/config.
 
 ## Changes
 
+**0.8.1**
+
+- Fixed: automatic locking. `sudo sima away now` said that it locks but never did. It now counts down 10 seconds and locks.
+- Fixed: if you left shortly before a check, the screen stayed open until the next one. Sima now waits until there has been no input for 30 seconds and then counts down.
+- If you move the mouse during the countdown, or GNOME refuses to lock, the indicator says so.
+
 **0.8.0**
 
 - **Security update, please install.** A review of the whole code found ten weaknesses. All are fixed. Details: [security report](docs/SECURITY.md).
@@ -142,14 +148,14 @@ All commands except `sima-setup` need `sudo`. Settings are in `/etc/sima/config.
 - Nothing is learned without the password any more, not even a slowly growing beard.
 - The indicator says who is asking, for example sudo.
 
+<details>
+<summary>Earlier versions</summary>
+
 **0.7.0**
 
 - The project is now called sima-faceidforpc, because it runs on more than Linux.
 - Windows: both helpers are on from the first start, automatic locking every 10 minutes and the posture reminder every 5. Both can be switched off in the window.
 - Windows: on the first start Sima asks you to sit upright and saves that position. If it cannot see you, it tries again later.
-
-<details>
-<summary>Earlier versions</summary>
 
 **0.6.0**
 

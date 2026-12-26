@@ -134,6 +134,12 @@ Alle Befehle außer `sima-setup` brauchen `sudo`. Die Einstellungen stehen in `/
 
 ## Änderungen
 
+**0.8.1**
+
+- Behoben: automatisches Sperren. `sudo sima away now` kündigte die Sperre an, sperrte aber nie. Jetzt zählt es 10 Sekunden herunter und sperrt.
+- Behoben: Wer kurz vor einer Prüfung wegging, ließ den Bildschirm bis zur nächsten offen. Sima wartet jetzt, bis 30 Sekunden lang keine Eingabe kam, und zählt dann herunter.
+- Bewegst du beim Countdown die Maus oder verweigert GNOME die Sperre, sagt die Anzeige das.
+
 **0.8.0**
 
 - **Sicherheitsupdate, bitte installieren.** Eine Prüfung des gesamten Codes fand zehn Schwachstellen. Alle sind behoben. Details: [Sicherheitsbericht](docs/SECURITY.de.md).
@@ -142,14 +148,14 @@ Alle Befehle außer `sima-setup` brauchen `sudo`. Die Einstellungen stehen in `/
 - Ohne Passwort wird nichts mehr gelernt, auch kein langsam wachsender Bart.
 - Die Anzeige sagt, wer fragt, zum Beispiel sudo.
 
+<details>
+<summary>Frühere Versionen</summary>
+
 **0.7.0**
 
 - Das Projekt heißt jetzt sima-faceidforpc, weil es nicht mehr nur unter Linux läuft.
 - Windows: Beide Helfer sind ab dem ersten Start an, automatisches Sperren alle 10 Minuten und Haltungserinnerung alle 5. Beides lässt sich im Fenster ausschalten.
 - Windows: Beim ersten Start bittet Sima dich, gerade zu sitzen, und merkt sich diese Haltung. Sieht es dich nicht, versucht es das später erneut.
-
-<details>
-<summary>Frühere Versionen</summary>
 
 **0.6.0**
 
