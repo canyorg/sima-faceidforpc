@@ -261,6 +261,28 @@ _TEXT = {
         "Niemand da, Bildschirm wird gesperrt",
         "Никого нет, экран блокируется",
     ),
+    "away_stay": (
+        "You moved, the screen stays open",
+        "Hareket var, ekran açık kalıyor",
+        "Bewegung erkannt, der Bildschirm bleibt offen",
+        "Есть движение, экран остаётся открытым",
+    ),
+    "away_failed": (
+        "GNOME did not lock the screen. Is locking switched off in its settings?",
+        "GNOME ekranı kilitlemedi. Ayarlarında ekran kilidi kapalı olabilir",
+        "GNOME hat nicht gesperrt. Ist die Sperre in den Einstellungen aus?",
+        "GNOME не заблокировал экран. Возможно, блокировка отключена в настройках",
+    ),
+    "away_test": (
+        "Counting down 10 seconds. Do not touch the mouse or keyboard. "
+        "Nothing on screen? Then the Sima indicator is not running, see: sudo sima doctor",
+        "10 saniye geri sayılıyor. Fareye ve klavyeye dokunma. "
+        "Ekranda bir şey çıkmıyorsa Sima göstergesi çalışmıyordur, şuna bak: sudo sima doctor",
+        "Countdown von 10 Sekunden läuft. Maus und Tastatur nicht berühren. "
+        "Nichts zu sehen? Dann läuft die Sima-Anzeige nicht, siehe: sudo sima doctor",
+        "Идёт отсчёт 10 секунд. Не трогайте мышь и клавиатуру. "
+        "На экране ничего нет? Значит, индикатор Sima не работает, см.: sudo sima doctor",
+    ),
     "away_here": (
         "I can see you, the screen stays open",
         "Seni görüyorum, ekran açık kalır",

@@ -97,6 +97,9 @@ IN
     grep -A6 "JS ERROR" "$OUT/shell.log" || true
     grep -q "state 1\b" "$OUT/extension.txt" || { tail -20 "$OUT/shell.log"; fail "extension"; }
 
+    step "Locking when nobody is there, with the lock screen of GNOME"
+    timeout 300 tests/shell_lock.sh || fail "automatic locking"
+
     step "Sima window"
     cat > /tmp/window.sh <<'IN'
 gjs -m /usr/local/bin/sima-setup 2> "$1/window.log" &

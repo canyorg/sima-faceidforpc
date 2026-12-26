@@ -19,9 +19,9 @@ jobs:
       - name: Build a machine with systemd and GNOME
         run: |
           if [[ ${{ matrix.image }} == fedora* ]]; then
-            SETUP='dnf install -y -q systemd dbus-daemon sudo util-linux passwd gdm gnome-shell gnome-extensions-app glib2 dconf xorg-x11-server-Xvfb ImageMagick diffutils procps-ng policycoreutils'
+            SETUP='dnf install -y -q systemd dbus-daemon sudo util-linux passwd gdm gnome-shell gnome-extensions-app glib2 dconf xorg-x11-server-Xvfb ImageMagick diffutils procps-ng policycoreutils python3-dbus python3-gobject'
           else
-            SETUP='apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq systemd systemd-sysv dbus libpam-systemd sudo gdm3 gnome-shell gnome-shell-extension-prefs libglib2.0-bin dconf-cli xvfb xauth imagemagick >/dev/null'
+            SETUP='apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq systemd systemd-sysv dbus libpam-systemd sudo gdm3 gnome-shell gnome-shell-extension-prefs libglib2.0-bin dconf-cli xvfb xauth imagemagick python3-dbus python3-gi >/dev/null'
           fi
           printf 'FROM %s\nRUN %s\nRUN systemctl mask gdm gdm3 || true; systemctl set-default multi-user.target\nCMD ["/sbin/init"]\n' "${{ matrix.image }}" "$SETUP" | docker build -q -t machine -
       - name: Install, use and uninstall

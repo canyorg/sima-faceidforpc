@@ -14,7 +14,7 @@ import {drawMark} from './mark.js';
 
 const ICON = 44;
 const HIDE_AFTER = {ok: 1200, fail: 3500, posture: 6000};  // ms
-const BUSY = 30000;  // input this recent means somebody is there after all
+const BUSY = 30000;  // input this recent (ms) means somebody may still be there
 const GIVE_UP_AFTER = 20000;                // if the daemon dies mid-scan
 
 export default class SimaExtension extends Extension {
@@ -64,7 +64,7 @@ export default class SimaExtension extends Extension {
     }
 
     _stopTimers() {
-        for (const name of ['_frameId', '_hideId', '_countId']) {
+        for (const name of ['_frameId', '_hideId', '_countId', '_waitId']) {
             if (this[name])
                 GLib.source_remove(this[name]);
             this[name] = 0;
@@ -93,25 +93,48 @@ export default class SimaExtension extends Extension {
             return;
         this._seen = data.time;
         if (data.state === 'away')
-            this._countDown(data.text, data.lock_in);
+            this._nobody(data);
         else if (data.text)
             this._show(data.state, data.text);
         else
             this._hide();
     }
 
-    _countDown(text, seconds) {
-        const idle = () => global.backend.get_core_idle_monitor().get_idletime();
-        if (Main.sessionMode.isLocked || Main.sessionMode.isGreeter || idle() < BUSY)
+    _idle() {
+        return global.backend.get_core_idle_monitor().get_idletime();
+    }
+
+    _nobody(data) {
+        if (Main.sessionMode.isLocked || Main.sessionMode.isGreeter)
             return;
+        // Somebody who runs a test has just used the keyboard.
+        const wait = data.test ? 0 : BUSY - this._idle();
+        if (wait <= 0) {
+            this._countDown(data);
+            return;
+        }
+        // Maybe they left a moment ago. Look again once it has been quiet for long enough.
+        this._stopTimers();
+        this._waitId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, wait + 100, () => {
+            this._waitId = 0;
+            if (this._idle() >= BUSY && !Main.sessionMode.isLocked)
+                this._countDown(data);
+            else
+                this._hide();
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _countDown(data) {
+        const {text} = data;
         const start = GLib.get_monotonic_time();
-        let left = seconds;
+        let left = data.lock_in;
         this._show('away', `${text} (${left})`);
         this._countId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, 1000, () => {
             // Any key or mouse movement since the start keeps the screen open.
-            if (idle() < (GLib.get_monotonic_time() - start) / 1000) {
+            if (this._idle() < (GLib.get_monotonic_time() - start) / 1000) {
                 this._countId = 0;
-                this._hide();
+                this._show('ok', data.stay);
                 return GLib.SOURCE_REMOVE;
             }
             this._label.text = `${text} (${--left})`;
@@ -120,6 +143,9 @@ export default class SimaExtension extends Extension {
             this._countId = 0;
             this._hide();
             Main.screenShield?.lock(true);
+            // GNOME refuses silently, for example when locking is switched off.
+            if (!Main.screenShield?.locked)
+                this._show('fail', data.failed);
             return GLib.SOURCE_REMOVE;
         });
     }

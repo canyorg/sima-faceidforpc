@@ -71,7 +71,7 @@ def test_away_needs_two_empty_looks(tmp_path, monkeypatch):
     cfg = Config(state_dir=str(tmp_path), run_dir=str(tmp_path), language="en")
     d = Daemon(cfg, None, b"k" * 32)
     shown, looks = [], []
-    monkeypatch.setattr(d.status, "show", lambda user, key, text: shown.append(key))
+    monkeypatch.setattr(d.status, "show", lambda user, key, text, **_: shown.append(key))
     monkeypatch.setattr(d, "_somebody", lambda _user: looks.append(1) or seen)
     seen = "nobody"
     d.away_step(0, {"can"})

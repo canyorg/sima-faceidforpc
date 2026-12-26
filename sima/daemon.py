@@ -459,12 +459,22 @@ class Daemon:
             path.unlink(missing_ok=True)
         elif action == "now":
             key = {"here": "away_here", "nobody": "away"}.get(self._somebody(user), "away_unclear")
-            self.status.show(user, key, self.text(key))
-            client.say(self.text(key))
+            if key == "away":
+                self._ask_to_lock(user, test=True)
+                client.say(self.text(key))
+                client.say(self.text("away_test"))
+            else:
+                self.status.show(user, key, self.text(key))
+                client.say(self.text(key))
         else:
             return client.send("NO")
         self.publish(user)
         return client.send("OK")
+
+    def _ask_to_lock(self, user: str, test: bool = False) -> None:
+        """The extension counts down and locks. `test`: although a key was just pressed."""
+        self.status.show(user, "away", self.text("away"), test=test,
+                         stay=self.text("away_stay"), failed=self.text("away_failed"))
 
     def away_step(self, now: float, present: set[str]) -> None:
         """Two empty looks, 20 seconds apart, then ask the extension to lock."""
@@ -486,7 +496,7 @@ class Daemon:
                 self._away_due[user] = now + 20
                 continue
             self._away_missing[user] = 0
-            self.status.show(user, "away", self.text("away"))
+            self._ask_to_lock(user)
             log.info("nobody in front of the screen of user=%s", user)
 
     def _look(self, user: str) -> posture.Pose | None:

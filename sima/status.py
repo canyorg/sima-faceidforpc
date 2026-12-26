@@ -29,7 +29,7 @@ class Status:
         self._dir.mkdir(mode=0o755, exist_ok=True)
         self._dir.chmod(0o755)
 
-    def show(self, user: str, key: str, text: str, login: bool = False) -> None:
+    def show(self, user: str, key: str, text: str, login: bool = False, **extra: object) -> None:
         """`login` also publishes to the login screen, which runs as another user.
 
         That copy is world-readable. It names nobody and says only what the
@@ -38,7 +38,7 @@ class Status:
         state = ICONS.get(key, "scan" if key in SCANNING else "fail")
         try:
             uid = pwd.getpwnam(user).pw_uid
-            data = {"state": state, "text": text, "time": time.monotonic()}
+            data = {"state": state, "text": text, "time": time.monotonic(), **extra}
             if state == "away":
                 data["lock_in"] = LOCK_IN
             line = json.dumps(data)
