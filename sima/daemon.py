@@ -583,6 +583,13 @@ class Daemon:
         except CameraError as e:
             client.say(str(e))
             return client.send("NO")
+        if (pose is None and action == "now" and posture.load_away(self.cfg, user) is not None
+                and self._somebody(user) == "nobody"):
+            client.say(self.text("away"))
+            client.say(self.text("away_test"))
+            if key := self._lock_unless_somebody_comes(user, test=True):
+                client.say(self.text(key))
+            return client.send("OK")
         if pose is None:
             client.say(self.text("posture_unseen"))
             self.status.show(user, "posture_unseen", self.text("posture_unseen"))
@@ -600,9 +607,20 @@ class Daemon:
                    f"closer {pose.size / u.size - 1:+.2f}, tilt {pose.roll - u.roll:+.0f})")
         return client.send("OK")
 
-    def posture_step(self, now: float, present: set[str]) -> None:
-        """Check whoever is due. One bad look is checked again before warning."""
-        for user in present:
+    def _empty_chair(self, user: str, minutes: float) -> bool:
+        """The posture check saw nobody. Is that a reason to lock, too?"""
+        return (posture.load_away(self.cfg, user) is not None
+                and not posture.input_wait(self.status.idle(user), minutes)
+                and self._somebody(user) == "nobody")
+
+    def posture_step(self, now: float, present: set[str],
+                     idle: frozenset[str] | set[str] = frozenset()) -> None:
+        """Check whoever is due. One bad look is checked again before warning.
+
+        If nobody is there and automatic locking is on, count down right away. For
+        `idle` sessions that is all that is done, reminders are for those who work.
+        """
+        for user in present | idle:
             settings = posture.load(self.cfg, user)
             if settings is None:
                 self._posture_due.pop(user, None)
@@ -612,9 +630,14 @@ class Daemon:
                 continue
             self._posture_due[user] = now + pause
             try:
-                pose = self._look(user)
+                pose = self._look(user) if user in present else None
             except CameraError:
                 continue  # in a video call, for example
+            if pose is None and self._empty_chair(user, settings.minutes):
+                log.info("nobody seen by the posture check of user=%s", user)
+                self._lock_unless_somebody_comes(user)
+                self._away_due.pop(user, None)
+                self._away_missing[user] = 0
             key = pose and posture.judge(pose, settings.upright, self.cfg)
             if not key:
                 self._posture_bad[user] = 0
@@ -639,7 +662,8 @@ class Daemon:
                     continue
                 present = posture.present_users()
                 now = time.monotonic()
-                self.posture_step(now, {u for u, idle in present.items() if not idle})
+                resting = {u for u, idle in present.items() if idle}
+                self.posture_step(now, set(present) - resting, resting)
                 self.away_step(now, set(present))
             except Exception:
                 log.exception("periodic check failed")

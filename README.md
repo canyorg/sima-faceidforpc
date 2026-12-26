@@ -145,6 +145,7 @@ sudo sima posture off
 
 - The camera light goes on for about two seconds at each check, and during the countdown before locking. Nothing is recorded.
 - If the mouse or keyboard was used in the last 10 minutes, the camera stays off and the screen open. If you check more often than every 10 minutes, that shorter time counts. Sima learns only when they were last used, never what you type.
+- If the posture reminder is on as well, its check also locks when it finds nobody and the mouse and keyboard have been quiet for as long as its interval. With the default of 5 minutes, that is about 5 minutes after you leave. Its camera check also runs while you type, because it has to see how you sit.
 - The screen is not locked if the room is dark, if the camera points somewhere else, or if another program is using the camera.
 - Automatic locking needs the GNOME indicator. Keep GNOME's own screen lock switched on as well.
 - Run `sima posture on` again after moving the camera or changing your chair. It is a nudge, not medical advice.
@@ -177,18 +178,22 @@ All commands except `sima-setup` need `sudo`. Settings are in `/etc/sima/config.
 
 ## Changes
 
+**0.8.4**
+
+- New: if the posture check finds an empty chair, it counts down 10 seconds and locks, just like the automatic locking. This needs automatic locking to be on, and the mouse and keyboard to have been quiet for the interval of the posture check, normally 5 minutes.
+
 **0.8.3**
 
 - New: automatic locking looks at the mouse and keyboard first. If they were used in the last 10 minutes, the camera stays off. Only then does the camera look, and if nobody is there, the screen locks.
 - After you leave, the screen now locks about 10 minutes after the last key press and no longer waits for the next full interval.
 
+<details>
+<summary>Earlier versions</summary>
+
 **0.8.2**
 
 - New: the camera keeps looking during the countdown. If somebody comes, the screen stays open.
 - New: if the camera is turned to look somewhere else, Sima notices and does not lock. For this it remembers the background behind you as a few hundred points, in memory only. With a plain wall behind you it cannot tell.
-
-<details>
-<summary>Earlier versions</summary>
 
 **0.8.1**
 

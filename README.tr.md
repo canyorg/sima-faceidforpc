@@ -145,6 +145,7 @@ sudo sima posture off
 
 - Her kontrolde ve kilitlemeden önceki geri sayım boyunca kameranın ışığı yanar. Bir kontrol yaklaşık iki saniye sürer. Hiçbir şey kaydedilmez.
 - Son 10 dakikada fare ya da klavye kullanıldıysa kamera hiç açılmaz ve ekran açık kalır. 10 dakikadan sık kontrol seçtiysen o süre geçerlidir. Sima yalnızca en son ne zaman kullanıldıklarını bilir, ne yazdığını değil.
+- Dik oturma uyarısı da açıksa, onun kontrolü de kimseyi bulamazsa kilitler. Bunun için fare ve klavyenin o kontrolün süresi kadar kullanılmamış olması gerekir. Varsayılan 5 dakikayla bu, kalktıktan yaklaşık 5 dakika sonra demektir. Bu kontrol, nasıl oturduğunu görmesi gerektiği için sen yazarken de kamerayı açar.
 - Oda karanlıksa, kamera başka yere bakıyorsa ya da kamerayı başka bir program kullanıyorsa ekran kilitlenmez.
 - Otomatik kilit GNOME simgesine ihtiyaç duyar. GNOME'un kendi ekran kilidini de açık bırak.
 - Kamerayı oynattıktan ya da sandalyeni değiştirdikten sonra `sima posture on` komutunu tekrar çalıştır. Bu bir hatırlatmadır, tıbbi tavsiye değildir.
@@ -177,18 +178,22 @@ sudo sima posture off
 
 ## Değişiklikler
 
+**0.8.4**
+
+- Yeni: dik oturma kontrolü boş koltuk görürse, otomatik kilit gibi 10 saniye geri sayıp ekranı kilitliyor. Bunun için otomatik kilit açık olmalı, fare ve klavye de dik oturma kontrolünün süresi kadar (normalde 5 dakika) kullanılmamış olmalı.
+
 **0.8.3**
 
 - Yeni: otomatik kilit önce fareye ve klavyeye bakıyor. Son 10 dakikada kullanıldılarsa kamera hiç açılmıyor. Kullanılmadılarsa kamera bakıyor, kimse yoksa ekran kilitleniyor.
 - Sen kalktıktan sonra ekran artık son tuştan yaklaşık 10 dakika sonra kilitleniyor, bir sonraki tam aralığı beklemiyor.
 
+<details>
+<summary>Önceki sürümler</summary>
+
 **0.8.2**
 
 - Yeni: geri sayım boyunca kamera bakmaya devam ediyor. Biri gelirse ekran açık kalıyor.
 - Yeni: kamera başka yere çevrilmişse Sima bunu anlıyor ve kilitlemiyor. Bunun için arkandaki görüntüyü birkaç yüz nokta olarak, yalnızca bellekte tutuyor. Arkanda düz bir duvar varsa anlayamaz.
-
-<details>
-<summary>Önceki sürümler</summary>
 
 **0.8.1**
 

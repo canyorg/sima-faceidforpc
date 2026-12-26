@@ -288,6 +288,8 @@ class App:
                 pose = self.pose()
             except CameraError:
                 return self.ui(lambda: self.overlay.show(self.t["camera_error"], "posture", 4))
+            if pose is None and self.settings.away_on and self.presence() == "nobody":
+                return self.lock_unless_somebody_comes(force=True)
             if pose is None:
                 key = "posture_unseen"
             else:
@@ -364,18 +366,25 @@ class App:
                 self.learn_due = None
                 self._learn_posture()
         elif s.posture_on:
-            key = None
+            key, empty = None, False
 
             def slumped() -> bool:
-                nonlocal key
+                nonlocal key, empty
                 try:
                     pose = self.pose()
                 except CameraError:
                     return False
                 key = pose and posture.judge(pose, s.upright, self.config)
+                # The camera is on anyway: if the chair is empty, that is a reason to lock.
+                empty = (pose is None and s.away_on
+                         and not posture.input_wait(system.idle_seconds(), s.posture_minutes)
+                         and self.presence() == "nobody")
                 return bool(key)
             if self.posture.step(now, s.posture_minutes, slumped) and s.posture_on:
                 self.ui(lambda: self.overlay.show(self.message(key), "posture"))
+            if empty:
+                self.lock_unless_somebody_comes()
+                self.away.reset()
 
     def loop(self) -> None:
         while not self.stopping.wait(5):

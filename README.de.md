@@ -145,6 +145,7 @@ sudo sima posture off
 
 - Die Kamera leuchtet bei jeder Prüfung etwa zwei Sekunden und während des Countdowns vor dem Sperren. Nichts wird aufgezeichnet.
 - Wurden Maus oder Tastatur in den letzten 10 Minuten benutzt, bleibt die Kamera aus und der Bildschirm offen. Prüfst du öfter als alle 10 Minuten, gilt diese kürzere Zeit. Sima erfährt nur, wann sie zuletzt benutzt wurden, nie was du tippst.
+- Ist auch die Haltungserinnerung an, sperrt auch deren Prüfung, wenn sie niemanden findet und Maus und Tastatur für die Dauer ihres Intervalls geruht haben. Mit den voreingestellten 5 Minuten ist das etwa 5 Minuten, nachdem du gegangen bist. Diese Prüfung schaltet die Kamera auch ein, während du tippst, denn sie muss sehen, wie du sitzt.
 - Der Bildschirm wird nicht gesperrt, wenn es dunkel ist, die Kamera woanders hin zeigt oder ein anderes Programm die Kamera nutzt.
 - Das automatische Sperren braucht die GNOME-Anzeige. Lass auch die Bildschirmsperre von GNOME eingeschaltet.
 - Nach dem Verschieben der Kamera oder einem Stuhlwechsel `sima posture on` erneut ausführen. Das ist eine Erinnerung, kein medizinischer Rat.
@@ -177,18 +178,22 @@ Alle Befehle außer `sima-setup` brauchen `sudo`. Die Einstellungen stehen in `/
 
 ## Änderungen
 
+**0.8.4**
+
+- Neu: Findet die Haltungsprüfung einen leeren Stuhl, zählt sie 10 Sekunden herunter und sperrt, genau wie das automatische Sperren. Dafür muss das automatische Sperren eingeschaltet sein, und Maus und Tastatur müssen für das Intervall der Haltungsprüfung geruht haben, normalerweise 5 Minuten.
+
 **0.8.3**
 
 - Neu: Das automatische Sperren achtet zuerst auf Maus und Tastatur. Wurden sie in den letzten 10 Minuten benutzt, bleibt die Kamera aus. Erst danach schaut die Kamera, und ist niemand da, wird gesperrt.
 - Wenn du weggehst, sperrt der Bildschirm jetzt etwa 10 Minuten nach der letzten Eingabe und wartet nicht mehr das nächste volle Intervall ab.
 
+<details>
+<summary>Frühere Versionen</summary>
+
 **0.8.2**
 
 - Neu: Während des Countdowns schaut die Kamera weiter. Kommt jemand, bleibt der Bildschirm offen.
 - Neu: Zeigt die Kamera woanders hin, merkt Sima das und sperrt nicht. Dafür behält es den Hintergrund hinter dir als einige hundert Punkte, nur im Arbeitsspeicher. Vor einer leeren Wand kann es das nicht erkennen.
-
-<details>
-<summary>Frühere Versionen</summary>
 
 **0.8.1**
 

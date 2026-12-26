@@ -178,7 +178,24 @@ def _run(out: Path, video: str, note) -> None:
             spin(12)
             note("recent input prevents it", len(locked) == 1)
             note("and keeps the camera off", opened[0] == before)
+            # The posture check finds an empty chair. Automatic locking alone would be due later.
+            a.settings.posture_on, idle[0], scene = True, 5.0, empty
+            a.away.reset()
+            a.posture.reset()
+            for now in (30000, 30301):
+                a.step(now)
+            spin(12)
+            note("posture check: typing prevents locking", len(locked) == 1)
             idle[0] = 1000.0
+            a.step(30602)
+            spin(12)
+            note("posture check: an empty chair locks", len(locked) == 2)
+            a.settings.away_on = False
+            a.step(30903)
+            spin(12)
+            note("but not if locking is switched off", len(locked) == 2)
+            a.settings.away_on, a.settings.posture_on = True, False
+            locked.pop()
             for what, comes, text in (("somebody coming", people, "away_here"),
                                       ("turning the camera", elsewhere, "away_moved")):
                 scene = empty

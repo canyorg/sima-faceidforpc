@@ -245,3 +245,35 @@ def test_idle_file(tmp_path):
     assert 895 < s.idle("root") < 905
     os.utime(path, (time.time() + 900,) * 2)
     assert s.idle("root") is None
+
+
+def test_posture_check_locks_an_empty_chair(tmp_path, monkeypatch):
+    cfg = Config(state_dir=str(tmp_path), run_dir=str(tmp_path), language="en")
+    d = Daemon(cfg, None, b"k" * 32)
+    counted, looks = [], []
+    seen, idle, pose = "nobody", 400, None
+    monkeypatch.setattr(d, "_look", lambda _user: looks.append(1) or pose)
+    monkeypatch.setattr(d, "_somebody", lambda _user: seen)
+    monkeypatch.setattr(d.status, "idle", lambda _user: idle)
+    monkeypatch.setattr(d, "_lock_unless_somebody_comes", lambda user: counted.append(user))
+    posture.save(cfg, "can", Settings(UP, 5))
+    d.posture_step(0, {"can"})
+    d.posture_step(301, {"can"})
+    assert not counted  # automatic locking is off
+    posture.away_path(cfg, "can").write_text("20")
+    d.posture_step(602, {"can"})
+    assert counted == ["can"]
+    idle = 30                      # typing where the camera cannot see
+    d.posture_step(903, {"can"})
+    idle, seen = 400, "moved"
+    d.posture_step(1204, {"can"})
+    seen = "here"                  # a face, but turned away
+    d.posture_step(1505, {"can"})
+    seen, pose = "nobody", UP
+    d.posture_step(1806, {"can"})
+    assert len(counted) == 1
+    looks.clear()
+    d.posture_step(2107, set(), {"can"})  # GNOME calls the session idle: no reminders
+    assert not looks and len(counted) == 2
+    d.posture_step(9999, set())
+    assert len(counted) == 2
