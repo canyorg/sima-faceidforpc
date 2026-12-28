@@ -26,12 +26,12 @@ jobs:
           Get-Content out/log.txt -Encoding utf8 | Out-Host
           if ($p.ExitCode) { exit 1 }
           (Get-FileHash windows/dist/Sima.exe -Algorithm SHA256).Hash.ToLower() + "  Sima.exe" | Set-Content windows/dist/Sima.exe.sha256
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         if: always()
         with:
           name: windows-screens
           path: out
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: Sima-windows
           path: windows/dist
