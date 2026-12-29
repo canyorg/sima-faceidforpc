@@ -198,13 +198,14 @@ def test_a_picture_and_hanging_up_locks_in_the_end(rig):
     d, cam = rig
     ask(d, b"EXTRA root off\n").makefile().read()
     cam.live = 0.1
-    for tries in range(1, 40):  # a slow machine may not have seen enough yet when we hang up
+    tries = 0
+    # A slow machine may not have seen enough yet when we hang up.
+    while tries < 40 and d.lockout.reason("root") != "locked":
+        tries += 1
         s = ask(d, b"AUTH root sudo\n")
         time.sleep(0.4)
         s.close()
         time.sleep(0.3)
-        if d.lockout.reason("root") == "locked":
-            break
     assert d.lockout.reason("root") == "locked" and tries >= d.cfg.max_failures
 
 
