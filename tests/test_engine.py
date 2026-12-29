@@ -59,7 +59,7 @@ def film(shots, dt=0.05):
 
 
 def run(shots, side="left", profile=None, **cfg):
-    profile = profile or Profile("u", "arcface", [Template(ME, "default", 0)])
+    profile = profile or Profile("u", "arcface", [Template(ME, "default", 0)], extra=True)
     cfg = {"challenge_steps": 1} | cfg
     said = []
     r = engine.authenticate(film(shots), FakeVision(), profile, Config(**cfg), said.append,
@@ -201,3 +201,35 @@ def test_screen_noticed_during_the_turn():
 def test_an_unanswered_direction_locks(after):
     r, said = run(STILL + after)
     assert said == ["left"] and not r.ok and r.counts and r.lock
+
+
+def fast():
+    return Profile("u", "arcface", [Template(ME, "default", 0)])
+
+
+def test_face_alone_is_enough_by_default():
+    r, said = run([Shot()] * 5, profile=fast())
+    assert r.ok and not said  # five frames, no head turn
+
+
+@pytest.mark.parametrize("shots, reason", [
+    ([Shot(live=0.1)] * 200, "spoof"),
+    ([Shot(live=0.1), Shot(), Shot(), Shot(), Shot()] * 40, "timeout"),  # flickers like a screen
+    ([Shot(who=OTHER)] * 200, "mismatch"),
+    ([Shot()] * 4 + [Shot(empty=True)] * 200, None),
+])
+def test_face_alone_is_checked_more_closely(shots, reason):
+    r, _ = run(shots, profile=fast())
+    assert not r.ok and (reason is None or r.reason == reason)
+
+
+def test_hanging_up_does_not_hide_a_picture():
+    from sima.engine import Cancelled, authenticate
+
+    def frames(live):
+        yield from film([Shot(live=live, who=ME)] * 12)
+        raise Cancelled
+    for live, expected in ((0.1, True), (0.65, True)):
+        with pytest.raises(Cancelled) as e:
+            authenticate(frames(live), FakeVision(), fast(), Config(), lambda _key: None)
+        assert e.value.spoofed is expected

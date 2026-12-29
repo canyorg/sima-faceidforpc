@@ -8,7 +8,7 @@
 
 </div>
 
-In die Kamera schauen, den Kopf in die angesagte Richtung drehen, und `sudo`, der Sperrbildschirm oder der Anmeldebildschirm öffnet sich. Dein Passwort funktioniert immer weiter. Sima läuft vollständig auf deinem Rechner.
+In die Kamera schauen, und `sudo`, der Sperrbildschirm oder der Anmeldebildschirm öffnet sich. Dein Passwort funktioniert immer weiter. Sima läuft vollständig auf deinem Rechner.
 
 > **Status: Alpha.** Eine gewöhnliche Kamera erreicht nicht die Sicherheit von Infrarotsystemen wie Face ID oder Windows Hello. Sima soll bequemer sein als dein Passwort, nicht stärker. Lies vorher die Seite zur [Sicherheit](docs/SECURITY.de.md).
 
@@ -27,7 +27,7 @@ Das sagt die Anzeige oben am Bildschirm:
 ## Funktionen
 
 - **Lernt dein verändertes Aussehen.** Machen neue Brille, Bart oder Frisur Sima unsicher, fragt es einmal nach dem Passwort. Stimmt es, merkt es sich dieses Aussehen.
-- **Verlangt zwei zufällige Kopfdrehungen.** Ein Foto, gedruckt oder auf dem Handy, kann das nicht. Ist eine Drehung falsch, fehlt sie oder brichst du ab, pausiert die Erkennung bis zur Passworteingabe.
+- **Zusätzliche Sicherheit, wenn du willst.** Dein Gesicht allein entsperrt in etwa einer Sekunde. Mit zusätzlicher Sicherheit verlangt Sima auch zwei zufällige Kopfdrehungen, was kein Foto kann. Ist eine Drehung falsch, fehlt sie oder brichst du ab, pausiert die Erkennung bis zur Passworteingabe.
 - **Nur mit deiner Kamera.** Dein Gesicht ist an die Kamera gebunden, mit der es aufgenommen wurde. Fremde Kameras und Fernzugriffe werden abgelehnt.
 - **Geführte Einrichtung.** Stillhalten, dann den Kopf von rechts nach links drehen, während sich der Ring füllt. Ein zweiter Scan erfasst die Brille.
 - **Anzeige auf dem Bildschirm.** Ein kleines Gesicht oben auf dem GNOME-Desktop und dem Sperrbildschirm sagt, was zu tun ist. Auf Wunsch auch auf dem Anmeldebildschirm.
@@ -43,10 +43,11 @@ Das sagt die Anzeige oben am Bildschirm:
 
 1. Du startest `sudo` oder weckst den Sperrbildschirm. Sima schaltet die Kamera ein und zeigt oben auf dem Bildschirm ein kleines Gesicht.
 2. Es vergleicht dein Gesicht mit dem gespeicherten und prüft, dass es kein Foto und kein Bildschirm ist.
-3. Du sollst zweimal den Kopf drehen, jedes Mal in eine zufällige Richtung. Ein Foto kann das nicht, und ein vorbereitetes Video müsste die Richtung erraten.
-4. Passt alles, wird entsperrt. Wenn nicht, gibst du wie gewohnt dein Passwort ein.
+3. Passt alles, wird nach etwa einer Sekunde entsperrt. Wenn nicht, gibst du wie gewohnt dein Passwort ein.
 
-Nach einem Neustart, nach 72 Stunden und nach fünf Fehlversuchen fragt Sima zuerst nach dem Passwort. Ist eine Drehung falsch, fehlt sie oder brichst du ab, fragt es sofort danach.
+**Mit zusätzlicher Sicherheit** sollst du auch zweimal den Kopf drehen, jedes Mal in eine zufällige Richtung. Ein Foto kann das nicht, und ein vorbereitetes Video müsste die Richtung erraten. Einschalten kannst du sie im Sima-Fenster oder mit `sudo sima extra on`.
+
+Nach einem Neustart, nach 72 Stunden und nach fünf Fehlversuchen fragt Sima zuerst nach dem Passwort. Ist eine verlangte Drehung falsch, fehlt sie oder brichst du ab, fragt es sofort danach.
 
 Siehst du anders aus, zum Beispiel mit neuer Brille, ist Sima vielleicht unsicher und fragt nach dem Passwort. War es richtig, merkt es sich dieses Aussehen.
 
@@ -165,6 +166,7 @@ sudo sima posture off
 | `sima pam enable\|disable SERVICE` | Für `sudo`, `gdm-password`, `sddm` oder `lightdm` ein- oder ausschalten |
 | `sima indicator enable\|disable` / `sima login-indicator enable\|disable` | Anzeige auf Desktop und Sperrbildschirm / auf dem Anmeldebildschirm |
 | `sima camera show` / `sima camera trust` | Zeigt die akzeptierte Kamera / akzeptiert die aktuelle |
+| `sima extra on` / `off` | Zusätzliche Sicherheit: auch Kopfdrehungen verlangen, standardmäßig aus |
 
 Alle Befehle außer `sima-setup` brauchen `sudo`. Die Einstellungen stehen in `/etc/sima/config.toml`.
 
@@ -178,17 +180,22 @@ Alle Befehle außer `sima-setup` brauchen `sudo`. Die Einstellungen stehen in `/
 
 ## Änderungen
 
+**0.9.0**
+
+- **Dein Gesicht allein entsperrt jetzt, in etwa einer Sekunde.** Die Kopfdrehungen sind zur Option namens zusätzliche Sicherheit geworden, und die ist nach dem Update aus. Wenn du den Schutz von 0.8 willst, schalte sie im Sima-Fenster oder mit `sudo sima extra on` ein. Was das für die Sicherheit heißt: [Sicherheitsbericht](docs/SECURITY.de.md).
+- Dafür prüft der schnelle Modus mehr Bilder und lehnt ab, wenn auch nur eines nach Bildschirm aussieht.
+
 **0.8.4**
 
 - Neu: Findet die Haltungsprüfung einen leeren Stuhl, zählt sie 10 Sekunden herunter und sperrt, genau wie das automatische Sperren. Dafür muss das automatische Sperren eingeschaltet sein, und Maus und Tastatur müssen für das Intervall der Haltungsprüfung geruht haben, normalerweise 5 Minuten.
+
+<details>
+<summary>Frühere Versionen</summary>
 
 **0.8.3**
 
 - Neu: Das automatische Sperren achtet zuerst auf Maus und Tastatur. Wurden sie in den letzten 10 Minuten benutzt, bleibt die Kamera aus. Erst danach schaut die Kamera, und ist niemand da, wird gesperrt.
 - Wenn du weggehst, sperrt der Bildschirm jetzt etwa 10 Minuten nach der letzten Eingabe und wartet nicht mehr das nächste volle Intervall ab.
-
-<details>
-<summary>Frühere Versionen</summary>
 
 **0.8.2**
 

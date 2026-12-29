@@ -23,7 +23,7 @@ class Config:
     match_threshold: float = 0.0  # 0 = the recognizer's default
     learn_floor: float = 0.0      # 0 = the recognizer's default
     liveness_threshold: float = 0.70
-    challenge_steps: int = 2      # random head turns, at least 1
+    challenge_steps: int = 2      # random head turns with extra security on
     turn_threshold: float = 0.18
 
     max_failures: int = 5

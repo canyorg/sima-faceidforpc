@@ -2,7 +2,7 @@
 
 [English](SECURITY.md) · [Türkçe](SECURITY.tr.md) · **Deutsch** · [Русский](SECURITY.ru.md)
 
-Sima 0.8.0 · Dezember 2026
+Sima 0.9.0 · Dezember 2026
 
 ## Zusammenfassung
 
@@ -11,6 +11,18 @@ Für 0.8.0 wurde der gesamte Code aus Sicht eines Angreifers gelesen. Dabei fand
 Das war eine Prüfung durch das Projekt selbst, mit Hilfe einer KI (Claude). **Es ist kein unabhängiges Audit.** Sima bleibt im Alpha-Stadium.
 
 **Die Grenze, die kein Code aufhebt:** Eine gewöhnliche Webcam sieht ein flaches Farbbild. Ein sehr gutes Video oder Deepfake, das auf die Anweisungen reagiert, kann sie täuschen. Infrarotsysteme wie Face ID und Windows Hello sind stärker. Nimm Sima, wo es um Bequemlichkeit geht, und ein Passwort oder einen FIDO2-Schlüssel, wo es um Sicherheit geht.
+
+## Schnell oder besonders sicher
+
+Seit 0.9.0 genügt standardmäßig dein Gesicht allein. Das ist schnell, aber weniger sicher als vorher. Mit **zusätzlicher Sicherheit** verlangt Sima auch zwei zufällige Kopfdrehungen, so wie 0.8.0 es immer tat.
+
+| | Schnell (Standard) | Zusätzliche Sicherheit |
+|---|---|---|
+| Foto auf Papier oder Handy | Prüfung auf Bildschirm und Papier | Dieselbe Prüfung, und ein Foto kann den Kopf nicht drehen |
+| Gutes vorbereitetes Video | **Nur die Prüfung auf Bildschirm und Papier** | Müsste auch zwei Richtungen erraten |
+| Schadsoftware, die `sudo` aufruft, während du davor sitzt | **Kann Erfolg haben, ohne dass du etwas tust** | Du müsstest den Kopf drehen |
+
+Einschalten kannst du sie im Sima-Fenster oder mit `sudo sima extra on`. Das lohnt sich, wenn andere an deinen Rechner kommen oder du Sima für `sudo` nutzt und Programme startest, denen du nicht ganz vertraust.
 
 ## Welche Version ist sicher
 
@@ -41,25 +53,27 @@ Die Einstufung stammt vom Projekt selbst.
 
 | Nr. | Schwere | Was ein Angreifer tun konnte | Jetzt |
 |---|---|---|---|
-| S-01 | Hoch | Abbrechen (Strg+C) oder die Kamera abziehen, wenn die Richtung nicht zum vorbereiteten Video passte, und unbegrenzt neu versuchen | Eine nicht befolgte Richtung sperrt die Erkennung bis zur Passworteingabe, selbst nach einem Absturz. Zwei Drehungen statt einer |
+| S-01 | Hoch | Abbrechen (Strg+C) oder die Kamera abziehen, wenn die Richtung nicht zum vorbereiteten Video passte, und unbegrenzt neu versuchen | Eine nicht befolgte Richtung sperrt die Erkennung bis zur Passworteingabe, selbst nach einem Absturz. Zwei Drehungen statt einer. Gilt mit zusätzlicher Sicherheit. Im schnellen Modus zählt ein Abbruch, während ein Bild gezeigt wird, als Fehlversuch |
 | S-02 | Hoch | Eine falsche Kamera anschließen, die ein Video direkt einspeist | Das Profil gehört zu einer bestimmten Kamera: Modell, Seriennummer und Anschluss. Virtuelle Kameras werden immer abgelehnt |
 | S-03 | Mittel | Eine Anfrage über SSH lokal aussehen lassen und warten, bis du den Kopf drehst | Abgelehnt, solange dieser Benutzer eine Fernsitzung hat oder die Herkunft unklar ist |
-| S-04 | Mittel | Die Bildschirmprüfung mit dem geraden Gesicht bestehen und bei der Drehung etwas anderes zeigen | Auch das gedrehte Gesicht wird geprüft. Ein Kopf, der sich bei der Anweisung schon dreht, gilt als Aufnahme |
+| S-04 | Mittel | Die Bildschirmprüfung mit dem geraden Gesicht bestehen und bei der Drehung etwas anderes zeigen | Auch das gedrehte Gesicht wird geprüft. Ein Kopf, der sich bei der Anweisung schon dreht, gilt als Aufnahme. Gilt mit zusätzlicher Sicherheit |
 | S-05 | Mittel | Ein Doppelgänger, der einmal hineinkam, konnte das gemerkte Aussehen langsam verschieben | Ohne Passwort wird nichts mehr gelernt |
 | S-06 | Niedrig | Ein Programm deines Kontos konnte das Terminal eines `sudo sima`-Befehls erreichen | Hilfsbefehle laufen ohne Terminal und mit festen Pfaden |
 | S-07 | Niedrig | Das Einstellungsfenster behielt seine Administratorrechte, solange es offen war | Sie enden nach 5 Minuten ohne Benutzung |
-| S-08 | Niedrig | Die Einstellungsdatei konnte Kopfdrehung oder Bildschirmprüfung abschalten | Solche Werte werden abgelehnt |
+| S-08 | Niedrig | Die Einstellungsdatei konnte die Bildschirmprüfung abschalten | Solche Werte werden abgelehnt. Die Kopfdrehung ist seit 0.9.0 eine sichtbare Wahl |
 | S-09 | Niedrig | Ein verstecktes Programm konnte nach deinem Gesicht fragen, ohne sich zu nennen | Die Anzeige nennt den Dienst, zum Beispiel "sudo: ..." |
 | S-10 | Niedrig | Ein manipuliertes Bauwerkzeug hätte ins Programm gelangen können | Alle Bauschritte und Pakete sind auf genaue Prüfsummen festgelegt |
 
 ### S-01 in Zahlen
+
+Hier geht es um die zusätzliche Sicherheit. Ohne Kopfdrehungen kommt ein Video hinein, das die Bildschirmprüfung besteht.
 
 Der Test spielt einen Angreifer mit einem vorbereiteten Video durch, das nicht als Bildschirm erkannt wird. Also den schlimmsten Fall.
 
 | | Kommt hinein |
 |---|---|
 | 0.7.0 | 20 von 20 |
-| 0.8.0 | 87 von 300 (29 %, erwartet 25 %), danach ist das Passwort nötig |
+| 0.8.0 oder 0.9.0 mit zusätzlicher Sicherheit | 87 von 300 (29 %, erwartet 25 %), danach ist das Passwort nötig |
 
 Jedes richtige Passwort erlaubt einen neuen Versuch. `challenge_steps = 3` in `/etc/sima/config.toml` halbiert die Chance noch einmal. Wer passend zur Anweisung zwischen Videos wechseln kann, wird von den Drehungen **nicht** aufgehalten, nur von der Bildschirmprüfung.
 
@@ -67,10 +81,10 @@ Jedes richtige Passwort erlaubt einen neuen Versuch. `challenge_steps = 3` in `/
 
 | Versuch | Schutz |
 |---|---|
-| Andere Person | Übereinstimmung in mindestens 3 Bildern eines durchgehend verfolgten Gesichts |
-| Foto auf Papier oder Handy | Prüfung auf Bildschirm und Papier, dann zwei zufällige Kopfdrehungen |
-| Foto hin und her drehen | Die Drehung wird im Gesicht selbst gemessen, wo sich ein flaches Bild kaum verändert |
-| Gesicht zwischendurch wechseln | Durchgehende Verfolgung, und das gedrehte Gesicht muss zum geraden passen |
+| Andere Person | Übereinstimmung in 5 Bildern eines durchgehend verfolgten Gesichts, 3 mit zusätzlicher Sicherheit |
+| Foto auf Papier oder Handy | Prüfung auf Bildschirm und Papier. Mit zusätzlicher Sicherheit auch zwei zufällige Kopfdrehungen |
+| Foto hin und her drehen | Mit zusätzlicher Sicherheit: Die Drehung wird im Gesicht selbst gemessen, wo sich ein flaches Bild kaum verändert |
+| Gesicht zwischendurch wechseln | Durchgehende Verfolgung. Mit zusätzlicher Sicherheit muss das gedrehte Gesicht zum geraden passen |
 | Immer wieder probieren | Pause nach 5 Fehlversuchen, nach einer nicht befolgten Richtung sofort |
 | Kopierte Gesichtsdaten | AES-256-GCM, an den Benutzernamen gebunden, Schlüssel im TPM versiegelt, falls vorhanden |
 | Ausgetauschte Modelle | SHA-256-Prüfung bei jedem Start |
@@ -78,10 +92,10 @@ Jedes richtige Passwort erlaubt einen neuen Versuch. `challenge_steps = 3` in `/
 
 ## Was übrig bleibt
 
-- **Gute Videos und Deepfakes**, die auf Anweisungen reagieren, und gute 3D-Masken.
+- **Gute Videos, Deepfakes und 3D-Masken.** Im schnellen Modus müssen sie nur die Bildschirmprüfung bestehen. Mit zusätzlicher Sicherheit müssen sie auch auf die Anweisungen reagieren.
 - **Eineiige Zwillinge** oder sehr ähnliche Personen.
 - **Zwang, in die Kamera zu sehen.**
-- **Schadsoftware unter deinem Konto.** Sie kann `sudo` aufrufen und hoffen, dass du den Kopf drehst. Erscheint die Anzeige, ohne dass du etwas gestartet hast, sieh weg und drücke Strg+C.
+- **Schadsoftware unter deinem Konto.** Sie kann `sudo` aufrufen, während du davor sitzt. Im schnellen Modus genügt das, mit zusätzlicher Sicherheit müsstest du den Kopf drehen. Erscheint die Anzeige, ohne dass du etwas gestartet hast, sieh weg und drücke Strg+C.
 - **Ein spezielles USB-Gerät**, das die Seriennummer deiner Kamera nachahmt und im selben Anschluss steckt.
 - **Eine kopierte, unverschlüsselte Festplatte.** Ohne TPM liegt der Schlüssel auf derselben Platte. Auch mit TPM kann ihn jemand erreichen, der deinen Rechner mit einem eigenen System startet. Nutze LUKS und Secure Boot.
 - **Zurückgespielte alte Daten.** Wer Root-Rechte hat, kann ein älteres Profil wiederherstellen.
@@ -92,8 +106,8 @@ Jedes richtige Passwort erlaubt einen neuen Versuch. `challenge_steps = 3` in `/
 
 ## Wie getestet wurde
 
-- 75 automatische Tests, darunter Angriffe auf den Dienst, ein bösartiger Dienst gegen das Anmeldemodul (mit Erkennung von Speicherfehlern) und zufällige Eingaben.
-- Echte Anmeldung mit echten Modellen an Testvideos: Besitzer, andere Person, Standbild, geschwenktes Bild, verändertes Aussehen.
+- 91 automatische Tests, darunter Angriffe auf den Dienst, ein bösartiger Dienst gegen das Anmeldemodul (mit Erkennung von Speicherfehlern) und zufällige Eingaben.
+- Echte Anmeldung mit echten Modellen an Testvideos, in beiden Modi: Besitzer, dessen Video auf einem simulierten Handy, andere Person, Standbild, geschwenktes Bild, verändertes Aussehen.
 - Installation, `sudo` und Entfernen auf Fedora 43 und 44, Ubuntu 24.04, 26.04 und 26.10 sowie Debian 13.
 - CodeQL: 0 Funde. Paketprüfung: nichts bekannt außer der Pillow-Lücke oben.
 
@@ -113,7 +127,7 @@ Ein bis zu 50 Grad gekipptes Foto veränderte den Drehwert um höchstens 0.09. N
 
 1. Festplatte verschlüsseln (LUKS) und Secure Boot eingeschaltet lassen.
 2. Sima für den Sperrbildschirm nutzen. Wenn du oft unbekannte Programme startest, schalte es für `sudo` ab: `sudo sima pam disable sudo`.
-3. Für mehr Sicherheit `challenge_steps = 3` setzen.
+3. Zusätzliche Sicherheit einschalten: `sudo sima extra on`. Für noch mehr `challenge_steps = 3` setzen.
 4. Neue Kamera oder anderer USB-Anschluss: `sudo sima camera trust`.
 5. Ab und zu `sudo sima doctor` ansehen. Dort stehen die letzten Versuche.
 

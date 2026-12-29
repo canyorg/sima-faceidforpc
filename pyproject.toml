@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sima"
-description = "Face unlock for Linux that learns your changing looks and asks for a random head turn"
+description = "Face unlock for Linux that learns your changing looks, with optional head turns"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.12"

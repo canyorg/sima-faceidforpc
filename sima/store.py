@@ -47,6 +47,7 @@ class Profile:
     enrolled: list[Template] = field(default_factory=list)
     learned: list[Template] = field(default_factory=list)
     camera: str | None = None  # the camera it was recorded with
+    extra: bool = False        # ask for random head turns
 
     @staticmethod
     def _best(templates: list[Template], v: np.ndarray) -> tuple[float, Template | None]:
@@ -109,13 +110,14 @@ class Store:
             return [Template(np.frombuffer(base64.b64decode(v), np.float32), label, added, used)
                     for v, label, added, used in items]
         return Profile(user, self._model, unpack(data["enrolled"]),
-                       unpack(data["learned"]), data.get("camera"))
+                       unpack(data["learned"]), data.get("camera"),
+                       bool(data.get("extra")))
 
     def save(self, p: Profile) -> None:
         def pack(ts: list[Template]) -> list:
             return [[base64.b64encode(t.vector.astype(np.float32).tobytes()).decode(),
                      t.label, t.added, t.used] for t in ts]
-        plain = json.dumps({"model": p.model, "camera": p.camera,
+        plain = json.dumps({"model": p.model, "camera": p.camera, "extra": p.extra,
                             "enrolled": pack(p.enrolled), "learned": pack(p.learned)}).encode()
         nonce = os.urandom(12)
         write_atomic(self._path(p.user), MAGIC + nonce + self._aes.encrypt(

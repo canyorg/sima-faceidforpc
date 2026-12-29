@@ -28,6 +28,7 @@ class Player:
 
     def __init__(self):
         self.turn, self.unplugged, self.crash = 0, False, False
+        self.live = 0.95
 
     def __call__(self, expected=None):
         if expected not in (None, self.identity):
@@ -51,7 +52,7 @@ class Player:
             if pose != self.turn:
                 pose, since = self.turn, i
             yaw = 0.35 * pose if i - since > 6 else 0
-            yield 100 + i * 0.05, next(film([Shot(yaw=yaw)]))[1]
+            yield 100 + i * 0.05, next(film([Shot(yaw=yaw, live=self.live)]))[1]
             i += 1
 
 
@@ -63,7 +64,8 @@ def rig(tmp_path, monkeypatch):
     cam = Player()
     cfg = Config(state_dir=str(tmp_path), run_dir=str(tmp_path), language="en")
     d = Daemon(cfg, FakeVision(), b"k" * 32, cam)
-    d.store.save(Profile("root", "arcface", [Template(ME, "default", 1.0)], camera="usb:real"))
+    d.store.save(Profile("root", "arcface", [Template(ME, "default", 1.0)], camera="usb:real",
+                         extra=True))
     d.lockout.password_ok("root")
     threading.Thread(target=d.run, daemon=True).start()
     while not (tmp_path / "sima.sock").exists():
@@ -177,6 +179,31 @@ def test_garbage_does_not_stop_the_service(rig):
             pass  # closed with unread bytes
         s.close()
     assert attempt(d, cam, follow(cam)) == "OK"
+
+
+def test_extra_security_is_a_choice(rig):
+    d, cam = rig
+    sides = []
+    assert ask(d, b"EXTRA root off\n").makefile().read().endswith("OK\n")
+    assert attempt(d, cam, lambda _s, side: sides.append(side)) == "OK" and not sides
+    assert ask(d, b"EXTRA root maybe\n").makefile().read().endswith("NO\n")
+    assert ask(d, b"EXTRA nobody on\n").makefile().read().endswith("NO\n")
+    assert ask(d, b"EXTRA root on\n").makefile().read().endswith("OK\n")
+    assert d.store.load("root").extra
+    assert attempt(d, cam, lambda s, side: sides.append(side) or follow(cam)(s, side)) == "OK"
+    assert len(sides) == 2
+
+
+def test_a_picture_and_hanging_up_locks_in_the_end(rig):
+    d, cam = rig
+    ask(d, b"EXTRA root off\n").makefile().read()
+    cam.live = 0.1
+    for _ in range(d.cfg.max_failures):
+        s = ask(d, b"AUTH root sudo\n")
+        time.sleep(0.4)
+        s.close()
+        time.sleep(0.3)
+    assert d.lockout.reason("root") == "locked"
 
 
 # -- cameras --------------------------------------------------------------

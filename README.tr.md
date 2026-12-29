@@ -8,7 +8,7 @@
 
 </div>
 
-Kameraya bak, başını söylenen yöne çevir; `sudo`, kilit ekranı ya da giriş ekranı açılsın. Şifren her zaman çalışmaya devam eder. Sima tamamen kendi bilgisayarında çalışır.
+Kameraya bak; `sudo`, kilit ekranı ya da giriş ekranı açılsın. Şifren her zaman çalışmaya devam eder. Sima tamamen kendi bilgisayarında çalışır.
 
 > **Durum: alfa.** Sıradan bir kamera, Face ID ya da Windows Hello gibi kızılötesi sistemlerin güvenliğine ulaşamaz. Sima şifrenden daha güçlü değil, daha pratiktir. Güvenmeden önce [Güvenlik](docs/SECURITY.tr.md) sayfasını oku.
 
@@ -27,7 +27,7 @@ Ekranın üstündeki simgenin söyledikleri:
 ## Özellikler
 
 - **Değişen halini öğrenir.** Yeni gözlük, sakal ya da saç yüzünden emin olamazsa bir kez şifreni ister. Şifre doğruysa o halini hatırlar.
-- **Rastgele yönlere iki baş dönüşü ister.** Basılı ya da telefondaki bir fotoğraf bunu yapamaz. Yanlış döner, dönmez ya da iptal edersen şifreni girene kadar yüz tanıma kapanır.
+- **İstersen ekstra güvenlik.** Yüzün tek başına yaklaşık bir saniyede açar. Ekstra güvenliği açarsan Sima rastgele yönlere iki baş dönüşü de ister; bunu hiçbir fotoğraf yapamaz. Yanlış döner, dönmez ya da iptal edersen şifreni girene kadar yüz tanıma kapanır.
 - **Yalnızca senin kameranla çalışır.** Yüzün, kaydedildiği kameraya bağlıdır. Başkasının taktığı kamera ve uzaktan bağlantılar reddedilir.
 - **Yönlendirmeli kurulum.** Sabit dur, sonra başını sağdan sola çevir. Çember doldukça ilerler. Gözlük için ikinci bir tarama yapılır.
 - **Ekrandaki simge.** GNOME masaüstünün ve kilit ekranının üstündeki küçük yüz ne yapacağını söyler. İstersen giriş ekranına da eklenir.
@@ -43,10 +43,11 @@ Ekranın üstündeki simgenin söyledikleri:
 
 1. `sudo` çalıştırırsın ya da kilit ekranını uyandırırsın. Sima kamerayı açar ve ekranın üstünde küçük bir yüz gösterir.
 2. Yüzünü kayıtlı olanla karşılaştırır, fotoğraf ya da ekran olmadığını kontrol eder.
-3. Başını iki kez çevirmeni ister, her seferinde rastgele bir yöne. Fotoğraf bunu yapamaz, hazır bir videonun da yönü tutturması gerekir.
-4. Her şey uyuyorsa açılır. Uymuyorsa şifreni her zamanki gibi yazarsın.
+3. Her şey uyuyorsa yaklaşık bir saniyede açılır. Uymuyorsa şifreni her zamanki gibi yazarsın.
 
-Bilgisayar yeniden başladıktan sonra, 72 saatte bir ve beş başarısız denemeden sonra önce şifre istenir. Yanlış, eksik ya da iptal edilen bir dönüşten sonra ise şifre hemen istenir.
+**Ekstra güvenlik açıksa** Sima başını iki kez çevirmeni de ister, her seferinde rastgele bir yöne. Fotoğraf bunu yapamaz, hazır bir videonun da yönü tutturması gerekir. Sima penceresinden ya da `sudo sima extra on` ile açılır.
+
+Bilgisayar yeniden başladıktan sonra, 72 saatte bir ve beş başarısız denemeden sonra önce şifre istenir. İstenen dönüş yanlış, eksik ya da iptal edilmişse şifre hemen istenir.
 
 Görünümün değiştiyse, örneğin yeni gözlük taktıysan, Sima emin olamayıp şifre isteyebilir. Şifre doğruysa o halini de hatırlar.
 
@@ -165,6 +166,7 @@ sudo sima posture off
 | `sima pam enable\|disable SERVICE` | `sudo`, `gdm-password`, `sddm` ya da `lightdm` için aç veya kapat |
 | `sima indicator enable\|disable` / `sima login-indicator enable\|disable` | Simge: masaüstü ve kilit ekranı / giriş ekranı |
 | `sima camera show` / `sima camera trust` | Sima'nın kabul ettiği kamerayı göster / şu ankini kabul et |
+| `sima extra on` / `off` | Ekstra güvenlik: baş çevirmeyi de iste, varsayılan kapalı |
 
 `sima-setup` dışındaki bütün komutlar `sudo` ister. Ayarlar `/etc/sima/config.toml` dosyasındadır.
 
@@ -178,17 +180,22 @@ sudo sima posture off
 
 ## Değişiklikler
 
+**0.9.0**
+
+- **Artık yüzün tek başına, yaklaşık bir saniyede açıyor.** Baş çevirme, ekstra güvenlik adında bir seçeneğe dönüştü ve güncellemeden sonra kapalı gelir. 0.8'deki korumayı istersen Sima penceresinden ya da `sudo sima extra on` ile aç. Güvenlik açısından anlamı: [güvenlik raporu](docs/SECURITY.tr.md).
+- Karşılığında hızlı mod daha çok kareye bakıyor ve tek bir kare bile ekrana benziyorsa reddediyor.
+
 **0.8.4**
 
 - Yeni: dik oturma kontrolü boş koltuk görürse, otomatik kilit gibi 10 saniye geri sayıp ekranı kilitliyor. Bunun için otomatik kilit açık olmalı, fare ve klavye de dik oturma kontrolünün süresi kadar (normalde 5 dakika) kullanılmamış olmalı.
+
+<details>
+<summary>Önceki sürümler</summary>
 
 **0.8.3**
 
 - Yeni: otomatik kilit önce fareye ve klavyeye bakıyor. Son 10 dakikada kullanıldılarsa kamera hiç açılmıyor. Kullanılmadılarsa kamera bakıyor, kimse yoksa ekran kilitleniyor.
 - Sen kalktıktan sonra ekran artık son tuştan yaklaşık 10 dakika sonra kilitleniyor, bir sonraki tam aralığı beklemiyor.
-
-<details>
-<summary>Önceki sürümler</summary>
 
 **0.8.2**
 

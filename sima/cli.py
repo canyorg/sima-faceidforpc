@@ -35,7 +35,8 @@ def request(line: str, live: bool = False) -> bool:
 
 
 UI_COMMAND = re.compile(r"scan (?P<label>default|glasses)"
-                        r"|(?P<what>posture|away) (?P<value>off|on \d{1,3})")
+                        r"|(?P<what>posture|away) (?P<value>off|on \d{1,3})"
+                        r"|(?P<extra>extra (on|off))")
 
 UI_IDLE = 300  # seconds until the window has to ask for the password again
 
@@ -58,6 +59,8 @@ def ui_helper() -> None:
             continue
         if m["label"]:
             line = f"ENROLL {user} {m['label']} 0 ui"
+        elif m["extra"]:
+            line = f"EXTRA {user} {m['extra'].split()[1]}"
         else:
             line = f"{m['what'].upper()} {user} {m['value']}"
         with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as s:
@@ -230,6 +233,8 @@ def main() -> None:
     i = sub.add_parser("camera", help="which camera face unlock accepts")
     i.add_argument("action", choices=("show", "trust"),
                    help="trust: use the current one from now on")
+    i = sub.add_parser("extra", help="extra security: also ask for random head turns")
+    i.add_argument("action", choices=("on", "off"))
     i = sub.add_parser("posture", help="remind you to sit up straight")
     i.add_argument("action", choices=("on", "off", "now"))
     i.add_argument("minutes", nargs="?", type=float, default=5, help="1 to 120, default 5")
@@ -283,7 +288,7 @@ def main() -> None:
     line = f"{a.cmd.upper()} {a.user}"
     if a.cmd == "enroll":
         line += f" {a.label} {int(a.force)}"
-    elif a.cmd == "camera":
+    elif a.cmd in ("camera", "extra"):
         line += f" {a.action}"
     elif a.cmd in ("posture", "away"):
         line += f" {a.action}" + (f" {a.minutes}" if a.action == "on" else "")

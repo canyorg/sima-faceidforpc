@@ -8,7 +8,7 @@
 
 </div>
 
-Look at the camera, turn your head the way it says, and `sudo`, the lock screen or the login screen opens. Your password always keeps working. Sima runs entirely on your computer.
+Look at the camera and `sudo`, the lock screen or the login screen opens. Your password always keeps working. Sima runs entirely on your computer.
 
 > **Status: alpha.** An ordinary camera cannot match infrared systems such as Face ID or Windows Hello. Sima is meant to be more convenient than your password, not stronger. Read [Security](docs/SECURITY.md) before you rely on it.
 
@@ -27,7 +27,7 @@ What the indicator at the top of the screen says:
 ## Features
 
 - **Learns your changing looks.** If new glasses, a beard or a haircut make it unsure, it asks for your password once. When the password is right, it remembers that look.
-- **Asks for two random head turns.** A photo, printed or on a phone, cannot do that. If a turn is wrong, missing or cancelled, face unlock pauses until you use your password.
+- **Extra security, if you want it.** Your face alone unlocks in about a second. Switch on extra security and Sima also asks for two random head turns, which no photo can do. If a turn is wrong, missing or cancelled, face unlock pauses until you use your password.
 - **Works with your camera only.** Your face is tied to the camera it was recorded with. A camera someone else plugs in is refused, and so are remote logins.
 - **Guided setup.** Hold still, then turn your head from right to left while the ring fills up. A second scan covers glasses.
 - **On-screen indicator.** A small face at the top of the GNOME desktop and lock screen tells you what to do. It can be added to the login screen.
@@ -43,10 +43,11 @@ What the indicator at the top of the screen says:
 
 1. You run `sudo` or wake the lock screen. Sima switches the camera on and shows a small face at the top of the screen.
 2. It compares your face with the saved one and checks that it is not a photo or a screen.
-3. It asks you to turn your head twice, each time to a random side. A photo cannot do that, and a prepared video would have to guess.
-4. If everything fits, it opens. If not, you type your password as usual.
+3. If everything fits, it opens, after about a second. If not, you type your password as usual.
 
-After a restart, after 72 hours and after five failed attempts, Sima asks for the password first. If a turn is wrong, missing or cancelled, it asks for the password right away.
+**With extra security** Sima also asks you to turn your head twice, each time to a random side. A photo cannot do that, and a prepared video would have to guess. Switch it on in the Sima window or with `sudo sima extra on`.
+
+After a restart, after 72 hours and after five failed attempts, Sima asks for the password first. If a requested turn is wrong, missing or cancelled, it asks for the password right away.
 
 If you look different, for example with new glasses, Sima may be unsure and ask for the password. When it is right, that look is remembered.
 
@@ -165,6 +166,7 @@ sudo sima posture off
 | `sima pam enable\|disable SERVICE` | Turn face unlock on or off for `sudo`, `gdm-password`, `sddm` or `lightdm` |
 | `sima indicator enable\|disable` / `sima login-indicator enable\|disable` | Indicator on the desktop and lock screen / on the login screen |
 | `sima camera show` / `sima camera trust` | Show the camera Sima accepts / accept the current one |
+| `sima extra on` / `off` | Extra security: also ask for head turns, off by default |
 
 All commands except `sima-setup` need `sudo`. Settings are in `/etc/sima/config.toml`.
 
@@ -178,17 +180,22 @@ All commands except `sima-setup` need `sudo`. Settings are in `/etc/sima/config.
 
 ## Changes
 
+**0.9.0**
+
+- **Your face alone now unlocks, in about a second.** The head turns have become an option called extra security, and it is off after the update. Switch it on in the Sima window or with `sudo sima extra on` if you want the protection of 0.8. What that means for safety: [security report](docs/SECURITY.md).
+- In exchange, fast mode looks at more frames and refuses if a single one looks like a screen.
+
 **0.8.4**
 
 - New: if the posture check finds an empty chair, it counts down 10 seconds and locks, just like the automatic locking. This needs automatic locking to be on, and the mouse and keyboard to have been quiet for the interval of the posture check, normally 5 minutes.
+
+<details>
+<summary>Earlier versions</summary>
 
 **0.8.3**
 
 - New: automatic locking looks at the mouse and keyboard first. If they were used in the last 10 minutes, the camera stays off. Only then does the camera look, and if nobody is there, the screen locks.
 - After you leave, the screen now locks about 10 minutes after the last key press and no longer waits for the next full interval.
-
-<details>
-<summary>Earlier versions</summary>
 
 **0.8.2**
 

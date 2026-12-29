@@ -126,6 +126,7 @@ def test_every_message_in_every_language():
 
 def test_window_commands_are_limited():
     from sima.cli import UI_COMMAND
+    assert UI_COMMAND.fullmatch("extra on") and not UI_COMMAND.fullmatch("extra on 5")
     for good in ("scan default", "scan glasses", "posture on 5", "away off", "away on 20"):
         assert UI_COMMAND.fullmatch(good)
     for bad in ("scan x", "wipe", "away on 20 x", "away now", "posture on -1", "away on 20\nWIPE"):

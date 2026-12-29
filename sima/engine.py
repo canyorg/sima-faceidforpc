@@ -12,6 +12,8 @@ from .store import Profile, Template
 from .vision import Face, align, quality
 
 FRAMES_NEEDED = 3
+FRAMES_ALONE = 5       # without head turns the picture itself has to carry more
+WORST_FRAME = 0.5      # and no single frame may look like a screen
 MIN_SCORE = 0.86       # landmarks get unreliable below this (strong tilt)
 MIN_FACE = 80          # pixels
 MIN_LIGHT = 22
@@ -67,7 +69,7 @@ def authenticate(frames: Iterable, vision, profile: Profile, cfg: Config, tell: 
                  choose: Callable = secrets.choice) -> Result:
     it = iter(frames)
     seen, result = _identify(it, vision, profile, cfg, tell)
-    if not result.ok:
+    if not result.ok or not profile.extra:
         return result
     baseline = float(np.median([s[3] for s in seen]))
     anchors = [s[2] for s in seen]
@@ -101,7 +103,21 @@ def _identify(it, vision, profile: Profile, cfg: Config, tell: Tell) -> tuple[li
     best: list = []
     dark = 0
     limit, hinted = cfg.scan_timeout, False
-    for now, image in it:
+    needed = FRAMES_NEEDED if profile.extra else FRAMES_ALONE
+
+    def watched():
+        # Not "yield from", which would close the frames that the head turns still need.
+        while True:
+            try:
+                item = next(it)
+            except StopIteration:
+                return
+            except Exception as e:
+                # Hanging up must not hide that a picture was held up.
+                e.spoofed = bool(best) and _median(best, 1) < cfg.liveness_threshold
+                raise
+            yield item
+    for now, image in watched():
         start = start or now
         if first_face is None and now - start > cfg.no_face_timeout:
             break
@@ -124,11 +140,13 @@ def _identify(it, vision, profile: Profile, cfg: Config, tell: Tell) -> tuple[li
         v = vision.embed(crop)
         seen.append((profile.match(v)[0], vision.liveness(image, face), v, face.yaw, face))
         seen = seen[-5:]
-        if len(seen) >= FRAMES_NEEDED:
+        if len(seen) >= needed:
             if not best or _median(seen, 0) >= _median(best, 0):
                 best = list(seen)
-            still = np.ptp([s[3] for s in seen]) <= STILL
-            if (still and _median(seen, 0) >= cfg.match_threshold
+            # A head turn is measured against a still start, the picture alone has to be flawless.
+            good = (np.ptp([s[3] for s in seen]) <= STILL if profile.extra
+                    else min(s[1] for s in seen) >= WORST_FRAME)
+            if (good and _median(seen, 0) >= cfg.match_threshold
                     and _median(seen, 1) >= cfg.liveness_threshold):
                 _, template = profile.match(_mean([s[2] for s in seen]))
                 return seen, Result(True, "ok", _median(seen, 0), _median(seen, 1),
@@ -145,7 +163,7 @@ def _identify(it, vision, profile: Profile, cfg: Config, tell: Tell) -> tuple[li
     if live < cfg.liveness_threshold:
         return [], Result(False, "spoof", score, live, counts=True)
     if score >= cfg.match_threshold:
-        return [], Result(False, "timeout", score, live)  # right face, never held still
+        return [], Result(False, "timeout", score, live)  # right face, but not steady enough
     v = _mean([s[2] for s in best])
     steady = min(float(s[2] @ v) for s in best) > 0.7
     if steady and profile.anchor_score(v) >= cfg.learn_floor:

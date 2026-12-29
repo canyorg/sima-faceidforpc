@@ -9,6 +9,7 @@ Protocol (one request per connection, UTF-8 lines, root peers only):
     POSTURE <user> on <minutes> | off | now
     AWAY <user> on <minutes> | off | now
     CAMERA <user> trust | show
+    EXTRA <user> on | off
     REMOVE <user> <label>, FORGET <user>, WIPE <user>, STATUS <user>
 """
 from __future__ import annotations
@@ -50,7 +51,7 @@ SERVICE_RE = re.compile(r"[A-Za-z0-9_-]{1,32}")
 STAYS_OPEN = {"here": "away_here", "moved": "away_moved", "unclear": "away_unclear"}
 QUIET = 31  # seconds without input the extension waits for, see BUSY in extension.js
 COMMANDS = ("auth", "confirm", "enroll", "test", "list", "remove", "forget", "wipe", "status",
-            "posture", "away", "camera")
+            "posture", "away", "camera", "extra")
 LABEL_RE = re.compile(r"[\w.-]{1,32}")
 
 
@@ -187,9 +188,10 @@ class Daemon:
             r = engine.Result(False, "camera_changed")
         except CameraError as e:
             log.warning("%s", e)
-            r = engine.Result(False, "camera")
-        except (engine.Cancelled, OSError):
-            r, gone = engine.Result(False, "cancelled"), True
+            r = engine.Result(False, "camera", counts=getattr(e, "spoofed", False))
+        except (engine.Cancelled, OSError) as e:
+            r = engine.Result(False, "cancelled", counts=getattr(e, "spoofed", False))
+            gone = True
         except Exception:
             log.exception("face unlock failed")
             r = engine.Result(False, "camera")
@@ -425,7 +427,22 @@ class Daemon:
         idle = self.status.idle(user)
         if idle is not None and posture.load_away(self.cfg, user):
             client.say(f"mouse or keyboard last used {idle / 60:.0f} min ago")
+        client.say("extra security (head turns) " + ("on" if p.extra else "off"))
         client.say("face unlock " + ("ready" if not reason else self.text(reason)))
+        client.send("OK")
+
+    def do_extra(self, client: Client, user: str, action: str) -> None:
+        """Whether a random head turn is asked for on top of the face."""
+        with self._lock:
+            profile = self.store.load(user)
+            if action not in ("on", "off") or not profile.enrolled:
+                client.say(self.text("extra_no_face"))
+                return client.send("NO")
+            profile.extra = action == "on"
+            self.store.save(profile)
+        log.info("extra security %s for user=%s", action, user)
+        self.publish(user)
+        client.say(self.text("extra_" + action))
         client.send("OK")
 
     # -- helpers that look now and then ----------------------------------
@@ -433,10 +450,12 @@ class Daemon:
     def publish(self, user: str) -> None:
         saved = posture.load(self.cfg, user)
         try:
-            enrolled = len({t.label for t in self.store.load(user).enrolled})
+            profile = self.store.load(user)
         except StoreError:
-            enrolled = 0
-        self.status.settings(user, enrolled=enrolled, posture=saved and saved.minutes,
+            profile = Profile(user, "")
+        enrolled = len({t.label for t in profile.enrolled})
+        self.status.settings(user, enrolled=enrolled, extra=profile.extra,
+                             posture=saved and saved.minutes,
                              away=posture.load_away(self.cfg, user))
         self.status.watch_input(user)
 

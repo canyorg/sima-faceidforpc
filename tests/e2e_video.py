@@ -146,6 +146,28 @@ def main():
         assert console.last == "OK", "enrollment failed"
 
         expect("after boot the password is required", True, True, PASSWORD)
+        actor.cast("female")
+        begin = time.monotonic()
+        expect("face alone, no turns", True, False)
+        print(f"      {time.monotonic() - begin:.1f} s")
+        actor.cast("male")
+        expect("face alone, another person", False, True, why="not recognized")
+
+        def screen(image):
+            """The owner on a phone that is held up: smaller, soft, with a pixel grid."""
+            h, w = image.shape[:2]
+            small = cv2.resize(image, None, fx=0.75, fy=0.75).astype(np.float32)
+            y, x = np.mgrid[:small.shape[0], :small.shape[1]]
+            small *= (1.1 + 0.05 * np.sin(2.1 * x) + 0.05 * np.sin(1.9 * y))[..., None]
+            out = np.full_like(image, 50)
+            t, s = (h - small.shape[0]) // 2, (w - small.shape[1]) // 2
+            out[t:t + small.shape[0], s:s + small.shape[1]] = np.clip(small, 0, 255)
+            return out
+        reset()
+        actor.cast("female", filter=screen)
+        expect("face alone, video of the owner on a phone", False, True, why="")
+        reset()
+        daemon.do_extra(console, USER, "on")
         for i in range(4):
             actor.cast("female")
             expect(f"owner turns as asked ({i + 1})", True, False)

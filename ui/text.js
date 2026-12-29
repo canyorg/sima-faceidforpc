@@ -4,6 +4,7 @@ export const TEXT = {
     en: {
         face: 'Face', faceSub: 'Used for sudo, the lock screen and the login screen',
         none: 'Not set up yet', looks: n => n === 1 ? '1 look saved' : `${n} looks saved`,
+        extra: 'Extra security', extraSub: 'Also turn your head left or right, as asked',
         setUp: 'Set up', again: 'Scan again',
         helpers: 'Helpers', helpersSub: 'The camera looks for about two seconds each time. Nothing is recorded.',
         away: 'Lock the screen when I walk away',
@@ -23,6 +24,7 @@ export const TEXT = {
     tr: {
         face: 'Yüz', faceSub: 'sudo, kilit ekranı ve giriş ekranı için kullanılır',
         none: 'Henüz ayarlanmadı', looks: n => `${n} görünüm kayıtlı`,
+        extra: 'Ekstra güvenlik', extraSub: 'Söylenen yöne başını da çevirmen istenir',
         setUp: 'Ayarla', again: 'Yeniden tara',
         helpers: 'Yardımcılar', helpersSub: 'Kamera her seferinde yaklaşık iki saniye bakar. Hiçbir şey kaydedilmez.',
         away: 'Uzaklaşınca ekranı kilitle',
@@ -43,6 +45,7 @@ export const TEXT = {
         face: 'Gesicht', faceSub: 'Für sudo, Sperrbildschirm und Anmeldebildschirm',
         none: 'Noch nicht eingerichtet',
         looks: n => n === 1 ? '1 Variante gespeichert' : `${n} Varianten gespeichert`,
+        extra: 'Zusätzliche Sicherheit', extraSub: 'Auf Anweisung auch den Kopf nach links oder rechts drehen',
         setUp: 'Einrichten', again: 'Neu scannen',
         helpers: 'Helfer', helpersSub: 'Die Kamera schaut jeweils etwa zwei Sekunden. Nichts wird aufgezeichnet.',
         away: 'Bildschirm sperren, wenn ich weggehe',
@@ -62,6 +65,7 @@ export const TEXT = {
     ru: {
         face: 'Лицо', faceSub: 'Для sudo, экрана блокировки и экрана входа',
         none: 'Ещё не настроено', looks: n => `Сохранено обликов: ${n}`,
+        extra: 'Дополнительная защита', extraSub: 'Нужно также поворачивать голову по указанию',
         setUp: 'Настроить', again: 'Сканировать снова',
         helpers: 'Помощники', helpersSub: 'Камера каждый раз смотрит около двух секунд. Ничего не записывается.',
         away: 'Блокировать экран, когда я отхожу',

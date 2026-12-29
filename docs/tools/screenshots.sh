@@ -18,7 +18,7 @@ IN
 }
 for SHOT_LANG in en tr de ru; do
     export SHOT_LANG LANGUAGE=$SHOT_LANG
-    echo '{"enrolled": 2, "posture": 5, "away": 20}' > $SIMA_SETTINGS
+    echo '{"enrolled": 2, "extra": false, "posture": 5, "away": 20}' > $SIMA_SETTINGS
     export NAME=settings CLICKS="" SHOT=""; window
     echo '{"enrolled": 0, "posture": null, "away": null}' > $SIMA_SETTINGS
     export NAME=scan CLICKS="426,161 260,632" SHOT=scan; window

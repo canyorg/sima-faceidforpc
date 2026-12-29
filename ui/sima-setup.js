@@ -113,6 +113,9 @@ class Main {
         });
         this.faceRow.add_suffix(this.faceButton);
         face.add(this.faceRow);
+        this.extra = new Adw.SwitchRow({title: T.extra, subtitle: T.extraSub});
+        this.extra.connect('notify::active', () => this.set(`extra ${this.extra.active ? 'on' : 'off'}`));
+        face.add(this.extra);
 
         const helpers = new Adw.PreferencesGroup({title: T.helpers, description: T.helpersSub});
         this.away = this.addHelper(helpers, 'away', T.away, T.awaySub, 20);
@@ -160,12 +163,16 @@ class Main {
         return helper;
     }
 
-    async change({name, toggle, spin}) {
+    change({name, toggle, spin}) {
+        return this.set(`${name} ${toggle.active ? `on ${spin.value}` : 'off'}`);
+    }
+
+    async set(command) {
         if (this.loading)
             return;
         let message = '';
         try {
-            await this.helper.send(`${name} ${toggle.active ? `on ${spin.value}` : 'off'}`, line => {
+            await this.helper.send(command, line => {
                 if (line.startsWith('MSG '))
                     this.toast(message = line.slice(4).replace(/ {2}\(.*\)$/, ''));
             });
@@ -194,6 +201,8 @@ class Main {
         this.faceButton.label = enrolled ? T.again : T.setUp;
         this.faceButton.css_classes = enrolled ? ['pill'] : ['pill', 'suggested-action'];
         this.loading = true;
+        this.extra.sensitive = enrolled > 0;
+        this.extra.active = data?.extra ?? false;
         for (const helper of [this.away, this.posture]) {
             const minutes = data?.[helper.name] ?? null;
             helper.toggle.active = minutes !== null;

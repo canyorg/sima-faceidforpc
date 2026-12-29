@@ -2,7 +2,7 @@
 
 [English](SECURITY.md) · **Türkçe** · [Deutsch](SECURITY.de.md) · [Русский](SECURITY.ru.md)
 
-Sima 0.8.0 · Aralık 2026
+Sima 0.9.0 · Aralık 2026
 
 ## Özet
 
@@ -11,6 +11,18 @@ Sima 0.8.0 · Aralık 2026
 Bu inceleme projenin kendi içinde, bir yapay zekânın (Claude) yardımıyla yapıldı. **Bağımsız bir denetim değildir.** Sima hâlâ alfa aşamasındadır.
 
 **Hiçbir kodun kaldıramayacağı sınır:** Sıradan bir kamera düz, renkli bir görüntü görür. Verilen yönlere uyabilen birinin oynattığı çok iyi bir video ya da deepfake onu kandırabilir. Face ID ve Windows Hello gibi kızılötesi sistemler daha güçlüdür. Kolaylık önemliyse Sima'yı, güvenlik önemliyse şifreni ya da bir FIDO2 anahtarını kullan.
+
+## Hızlı mı, ekstra güvenli mi
+
+0.9.0'dan beri varsayılan olarak yüzün tek başına yeterli. Bu hızlıdır, ama eskisinden daha az güvenlidir. **Ekstra güvenliği** açarsan Sima, 0.8.0'ın her zaman yaptığı gibi rastgele iki baş dönüşü de ister.
+
+| | Hızlı (varsayılan) | Ekstra güvenlik |
+|---|---|---|
+| Kâğıtta ya da telefonda fotoğraf | Ekran ve kâğıt kontrolü | Aynı kontrol, ayrıca fotoğraf başını çeviremez |
+| İyi hazırlanmış video | **Yalnızca ekran ve kâğıt kontrolü** | İki yönü de tutturması gerekir |
+| Sen ekran başındayken `sudo` çağıran zararlı yazılım | **Sen hiçbir şey yapmadan başarabilir** | Başını çevirmen gerekir |
+
+Sima penceresinden ya da `sudo sima extra on` ile açılır. Bilgisayarına başkaları da erişebiliyorsa ya da Sima'yı `sudo` için kullanıp tam güvenmediğin programlar çalıştırıyorsan açman iyi olur.
 
 ## Hangi sürüm güvenli
 
@@ -41,25 +53,27 @@ Sima oturumunu, `sudo`yu ve kayıtlı yüz verini korur. root'a ve çekirdeğe g
 
 | No | Önem | Saldırgan ne yapabilirdi | Şimdi |
 |---|---|---|---|
-| S-01 | Yüksek | İstenen yön elindeki videoya uymayınca iptal edip (Ctrl+C) ya da kamerayı çekip sınırsız deneyebilirdi | Cevapsız kalan bir yön, şifre girilene kadar yüzle açmayı kilitler; servis çökse bile. Bir yerine iki dönüş isteniyor |
+| S-01 | Yüksek | İstenen yön elindeki videoya uymayınca iptal edip (Ctrl+C) ya da kamerayı çekip sınırsız deneyebilirdi | Cevapsız kalan bir yön, şifre girilene kadar yüzle açmayı kilitler; servis çökse bile. Bir yerine iki dönüş isteniyor. Ekstra güvenlik açıkken geçerlidir. Hızlı modda ise resim gösterirken iptal etmek hata sayılır |
 | S-02 | Yüksek | Videoyu doğrudan veren sahte bir kamera takabilirdi | Profil tek bir kameraya bağlı: model, seri numarası ve USB girişi. Sanal kameralar her zaman reddedilir |
 | S-03 | Orta | SSH ile bağlanıp isteği yerelmiş gibi gösterir, başını çevirmeni bekleyebilirdi | O kullanıcının uzak oturumu varken ve kaynak belirsizken reddedilir |
-| S-04 | Orta | Ekran kontrolünü düz yüzle geçip dönüşte başka bir şey gösterebilirdi | Dönen yüz de kontrol ediliyor. Yön söylendiğinde zaten dönmekte olan baş, kayıt sayılıyor |
+| S-04 | Orta | Ekran kontrolünü düz yüzle geçip dönüşte başka bir şey gösterebilirdi | Dönen yüz de kontrol ediliyor. Yön söylendiğinde zaten dönmekte olan baş, kayıt sayılıyor. Ekstra güvenlik açıkken geçerlidir |
 | S-05 | Orta | Bir kez girebilen, sana benzeyen biri Sima'nın hatırladığı yüzü yavaşça kaydırabilirdi | Artık şifre olmadan hiçbir şey öğrenilmiyor |
 | S-06 | Düşük | Hesabındaki bir program `sudo sima` komutunun terminaline ulaşabilirdi | Yardımcı komutlar terminalsiz ve sabit yollarla çalışıyor |
 | S-07 | Düşük | Ayar penceresi açık kaldığı sürece yönetici yetkisi de açık kalıyordu | 5 dakika kullanılmazsa yetki bitiyor |
-| S-08 | Düşük | Ayar dosyasıyla baş çevirme ya da ekran kontrolü kapatılabiliyordu | Böyle değerler reddediliyor |
+| S-08 | Düşük | Ayar dosyasıyla ekran kontrolü kapatılabiliyordu | Böyle değerler reddediliyor. Baş çevirme 0.9.0'dan beri görünür bir seçenek |
 | S-09 | Düşük | Gizli bir program, kim olduğunu belli etmeden yüzünü isteyebilirdi | Gösterge soran servisi yazıyor, örneğin "sudo: ..." |
 | S-10 | Düşük | Değiştirilmiş bir derleme aracı programın içine girebilirdi | Bütün derleme adımları ve paketler sağlama toplamıyla sabitlendi |
 
 ### S-01, sayılarla
+
+Bu bölüm ekstra güvenlikle ilgilidir. Baş dönüşü istenmiyorsa ekran kontrolünü geçen bir video içeri girer.
 
 Test, elinde tek bir hazır video olan ve videosu ekran olarak fark edilmeyen bir saldırganı canlandırır. Yani en kötü durumu.
 
 | | Girebildi |
 |---|---|
 | 0.7.0 | 20 denemenin 20'sinde |
-| 0.8.0 | 300 denemenin 87'sinde (%29, beklenen %25), sonrasında şifre gerekir |
+| 0.8.0 ya da ekstra güvenlikle 0.9.0 | 300 denemenin 87'sinde (%29, beklenen %25), sonrasında şifre gerekir |
 
 Her doğru şifre bir yeni deneme hakkı doğurur. `/etc/sima/config.toml` içinde `challenge_steps = 3` bu ihtimali bir kez daha yarıya indirir. İstenen yöne göre video değiştirebilen birini dönüşler **durdurmaz**, onu yalnızca ekran kontrolü durdurabilir.
 
@@ -67,10 +81,10 @@ Her doğru şifre bir yeni deneme hakkı doğurur. `/etc/sima/config.toml` için
 
 | Deneme | Koruma |
 |---|---|
-| Başka biri | Kesintisiz takip edilen tek bir yüzün en az 3 karesinde eşleşme |
-| Kâğıtta ya da telefonda fotoğraf | Ekran ve kâğıt kontrolü, ardından rastgele iki baş dönüşü |
-| Fotoğrafı sağa sola çevirmek | Dönüş yüzün kendi içinde ölçülür, düz bir resimde bu değer neredeyse değişmez |
-| Arada yüz değiştirmek | Kesintisiz takip, ayrıca dönen yüz karşıdan görünenle eşleşmeli |
+| Başka biri | Kesintisiz takip edilen tek bir yüzün 5 karesinde eşleşme, ekstra güvenlikte 3 |
+| Kâğıtta ya da telefonda fotoğraf | Ekran ve kâğıt kontrolü. Ekstra güvenlikte ayrıca rastgele iki baş dönüşü |
+| Fotoğrafı sağa sola çevirmek | Ekstra güvenlikte: dönüş yüzün kendi içinde ölçülür, düz bir resimde bu değer neredeyse değişmez |
+| Arada yüz değiştirmek | Kesintisiz takip. Ekstra güvenlikte dönen yüz karşıdan görünenle eşleşmeli |
 | Tekrar tekrar denemek | 5 hatadan sonra, uyulmayan bir yönde ise hemen durur |
 | Kopyalanan yüz verisi | AES-256-GCM, kullanıcı adına bağlı, varsa anahtarı TPM korur |
 | Değiştirilen modeller | Her açılışta SHA-256 ile kontrol |
@@ -78,10 +92,10 @@ Her doğru şifre bir yeni deneme hakkı doğurur. `/etc/sima/config.toml` için
 
 ## Geriye kalan riskler
 
-- **Yönlere uyabilen iyi videolar ve deepfake'ler**, iyi 3B maskeler.
+- **İyi videolar, deepfake'ler ve 3B maskeler.** Hızlı modda yalnızca ekran kontrolünü geçmeleri yeter. Ekstra güvenlikte söylenen yönlere de uymaları gerekir.
 - **Tek yumurta ikizi** ya da çok benzeyen biri.
 - **Zorla kameraya baktırılmak.**
-- **Hesabında çalışan zararlı yazılım.** `sudo` çağırıp başını çevirmeni umabilir. Sen bir şey başlatmadan gösterge çıkarsa başka yere bak ve Ctrl+C'ye bas.
+- **Hesabında çalışan zararlı yazılım.** Sen ekran başındayken `sudo` çağırabilir. Hızlı modda bu yeterlidir, ekstra güvenlikte başını çevirmen gerekir. Sen bir şey başlatmadan gösterge çıkarsa başka yere bak ve Ctrl+C'ye bas.
 - **Özel bir USB cihazı**: Kameranın seri numarasını taklit edip aynı girişe takılırsa.
 - **Kopyalanan şifresiz disk.** TPM yoksa anahtar aynı disktedir. TPM varsa da bilgisayarını kendi sistemiyle açan biri ona ulaşabilir. LUKS ve Secure Boot kullan.
 - **Geri yüklenen eski veri.** root yetkisi olan biri eski bir profili geri koyabilir.
@@ -92,8 +106,8 @@ Her doğru şifre bir yeni deneme hakkı doğurur. `/etc/sima/config.toml` için
 
 ## Nasıl test edildi
 
-- 75 otomatik test. Servise saldırılar, giriş modülüne karşı kötü niyetli bir servis (bellek hatası denetimiyle) ve rastgele veri dahil.
-- Test videolarında gerçek modellerle gerçek giriş: sahibi, başka biri, donmuş görüntü, sallanan resim, değişen görünüm.
+- 91 otomatik test. Servise saldırılar, giriş modülüne karşı kötü niyetli bir servis (bellek hatası denetimiyle) ve rastgele veri dahil.
+- Test videolarında gerçek modellerle, iki modda da gerçek giriş: sahibi, sahibinin benzetim bir telefondaki videosu, başka biri, donmuş görüntü, sallanan resim, değişen görünüm.
 - Fedora 43 ve 44, Ubuntu 24.04, 26.04 ve 26.10, Debian 13 üzerinde kurulum, `sudo` ve kaldırma.
 - CodeQL: 0 bulgu. Paket kontrolü: yukarıdaki Pillow açığı dışında bilinen bir şey yok.
 
@@ -113,7 +127,7 @@ Her doğru şifre bir yeni deneme hakkı doğurur. `/etc/sima/config.toml` için
 
 1. Diski şifrele (LUKS), Secure Boot açık kalsın.
 2. Sima'yı kilit ekranında kullan. Tanımadığın programları sık çalıştırıyorsan `sudo` için kapat: `sudo sima pam disable sudo`.
-3. Daha fazla güvenlik için `challenge_steps = 3` yap.
+3. Ekstra güvenliği aç: `sudo sima extra on`. Daha da fazlası için `challenge_steps = 3` yap.
 4. Yeni kamera ya da başka USB girişi: `sudo sima camera trust`.
 5. Arada bir `sudo sima doctor` çıktısına bak. Son denemeleri gösterir.
 

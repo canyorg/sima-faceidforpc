@@ -261,6 +261,24 @@ _TEXT = {
         "Niemand da, Bildschirm wird gesperrt",
         "Никого нет, экран блокируется",
     ),
+    "extra_on": (
+        "Extra security is on: Sima also asks you to turn your head",
+        "Ekstra güvenlik açık: Sima başını çevirmeni de isteyecek",
+        "Zusätzliche Sicherheit ist an: Sima bittet dich auch, den Kopf zu drehen",
+        "Дополнительная защита включена: Sima попросит и повернуть голову",
+    ),
+    "extra_off": (
+        "Extra security is off: your face alone is enough",
+        "Ekstra güvenlik kapalı: yüzün tek başına yeterli",
+        "Zusätzliche Sicherheit ist aus: Dein Gesicht allein genügt",
+        "Дополнительная защита выключена: достаточно одного лица",
+    ),
+    "extra_no_face": (
+        "Set up your face first",
+        "Önce yüzünü ayarla",
+        "Richte zuerst dein Gesicht ein",
+        "Сначала настройте лицо",
+    ),
     "away_moved": (
         "The camera looks somewhere else, the screen stays open",
         "Kamera başka yere bakıyor, ekran açık kalıyor",
